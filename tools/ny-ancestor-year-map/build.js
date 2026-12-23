@@ -3,7 +3,7 @@
 //   node build.js                                        the plain page
 //   node build.js --header top.html --footer foot.html   the same page with a site's own bars, as dist/site.html
 //   node build.js --data work                            use freshly built data instead of data/
-const fs = require('fs'), path = require('path');
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
 const RELEASED = '23 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
@@ -40,10 +40,14 @@ html = put(html, '/*FONTS*/', [
   ...[['Atkinson Hyperlegible', 'atkinson-hyperlegible'], ['OpenDyslexic', 'opendyslexic']].flatMap(([n, f]) => [400, 700].map(w => font(n, w, `@fontsource/${f}/files/${f}-latin-${w}-normal.woff2`))),
 ].join('\n'));
 html = put(html, '/*VERSION*/', JSON.parse(read('package.json')).version + ', ' + RELEASED);
-html = put(html, '/*KIT*/', read('../../shared/display-kit/display.js'));
-html = put(html, '/*CORE*/', read('src/core.js'));
+// The policy line lists the fingerprint of each script below, so the browser runs these and nothing else:
+// not a script a web host adds on the way out, and not one inside a --header or --footer file.
+const scripts = { KIT: read('../../shared/display-kit/display.js'), CORE: read('src/core.js'), APP: read('src/app.js') };
+html = put(html, '/*SCRIPTS*/', Object.values(scripts).map(s => `'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`).join(' '));
+html = put(html, '/*KIT*/', scripts.KIT);
+html = put(html, '/*CORE*/', scripts.CORE);
 html = put(html, '/*DATA*/', JSON.stringify(D).replace(/</g, '\\u003c'));
-html = put(html, '/*APP*/', read('src/app.js'));
+html = put(html, '/*APP*/', scripts.APP);
 
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 const write = (name, text) => { fs.writeFileSync(path.join(__dirname, 'dist', name), text); console.log(`dist/${name}  ${(text.length / 1e6).toFixed(2)} MB`); };

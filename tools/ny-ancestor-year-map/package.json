@@ -1,6 +1,6 @@
 {
   "name": "ny-ancestor-year-map",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Load a GEDCOM in the browser and see where each ancestor was living in New York State in one year.",
   "license": "SEE LICENSE IN README.md",
