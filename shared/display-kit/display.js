@@ -1,7 +1,7 @@
 /* Display kit: reading settings (typeface, size, bold, colors) and map layer switches, for any single-file tool.
-   Choices are kept in this browser only. Font, size and colors use the same key and values as the reader settings
-   on scottdegaro.com ('reader-settings'), so on that site a choice made on one page follows to the next.
-   Nothing but these choices is ever stored. See kit/README.md. */
+   Choices are kept in this browser only. Font, size and colors use the key 'reader-settings'. A host site
+   whose own pages use the same key and values gets one shared choice across all of them.
+   Nothing but these choices is ever stored. See README.md. */
 const displayKit = (() => {
   const get = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
   const put = (k, v) => { try { Object.keys(v).length ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* storage blocked: the choice lasts until the page closes */ } };

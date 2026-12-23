@@ -7,4 +7,4 @@ Use: paste `display.js` into the page ahead of its own script (the build does th
 
 The page supplies the CSS: it sizes text in rem, and answers `data-dfont`, `data-dtheme` and `data-dbold` on `<html>`. Copy that block from `tools/ny-ancestor-year-map/src/page.html` ("reading settings"), and embed the fonts as `build.js` does.
 
-Stored in the browser: only choices that differ from the defaults. Typeface, size and colors share the key `reader-settings` with scottdegaro.com, so they carry across that site. Never store anything from a visitor's file.
+Stored in the browser: only choices that differ from the defaults. Typeface, size and colors use the key `reader-settings`, so a host site whose pages use the same key and values shares one choice with the tool. Never store anything from a visitor's file.
