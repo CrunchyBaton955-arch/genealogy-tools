@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const Y0 = 1683, Y1 = core.NOW, RES = { 1898: 'Indian Lake', 1906: 'New Croton', 1912: 'Delta', 1915: 'Ashokan and Hinckley', 1917: 'Kensico', 1925: 'Stillwater', 1926: 'Schoharie', 1930: 'Great Sacandaga', 1950: 'Rondout', 1954: 'Neversink', 1955: 'Pepacton', 1964: 'Cannonsville', 1965: 'Allegheny' };
 $('resl').textContent = Object.entries(RES).map(([y, n]) => `${n} (${y})`).join(', ');
 $('year').max = $('slide').max = Y1;
-let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [];
+let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [], view1 = 'map', focus = null, branch = null;
 
 /* An invented family, so the page opens working. id, name, sex, child-of-family, events */
 const demoTree = () => {
@@ -48,7 +48,7 @@ const demoTree = () => {
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
 function use(text, isDemo) {
   const t = core.parse(text); if (!t.P.length) throw Error('No people were found in that file.');
-  T = t; demo = isDemo; fixes = new Map(); sel = null;
+  T = t; demo = isDemo; fixes = new Map(); more.clear(); sel = null; focus = null;
   root = T.P[0];
   if (core.ancestors(root, 'all').size < 3) { let best = 0; for (const p of T.P.slice(0, 5000)) { const n = core.ancestors(p, 'all').size; if (n > best) best = n, root = p; } }
   $('linkbox').hidden = !T.odd; $('links').value = 'all'; $('set').value = 'anc'; $('living').checked = false;
@@ -60,12 +60,18 @@ function use(text, isDemo) {
   setYear(year);
 }
 const tag = p => `${p.n}${p.b || p.d ? ` (${p.b ? p.b.a : ''}–${p.d ? p.d.b : ''})` : ''} · ${p.id}`;
-const people = () => $('set').value === 'all' ? T.P : T.P.filter(p => anc.has(p));
+const people = () => $('set').value === 'all' ? T.P : T.P.filter(p => (branch && $('set').value === 'branch' ? branch : anc).has(p));
+const nameOf = p => shown(p) ? p.n : 'Living person';
 const shown = p => $('living').checked || !p.living;
 const rs = (s, y) => fixes.get(s) || Z.resolve(s, y);
 const onMap = r => r.k === 'pt' || r.k === 'co';
 function regroup() {
-  anc = core.ancestors(root, $('links').value);
+  const mode = $('links').value; anc = core.ancestors(root, mode);
+  // A branch: the line between the starting person and the chosen one, and everyone above the chosen one
+  const b = focus && focus !== root, kn = b && core.kin(root, focus, mode);
+  branch = b ? new Set([...(kn ? [...kn.up, ...kn.down] : []), ...core.ancestors(focus, mode).keys()]) : null;
+  $('setb').hidden = $('setb').disabled = !b; if (b) $('setb').textContent = `Branch of ${nameOf(focus)}`; else if ($('set').value === 'branch') $('set').value = 'anc';
+  $('focus').value = tag(focus || root);
   const s = new Set(); for (const p of people()) if (shown(p)) for (const e of p.ev) if (e.pl && e.d.ex && onMap(rs(e.pl, e.d.a))) s.add(e.d.a);
   recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b);
 }
@@ -95,10 +101,11 @@ $('year').onchange = e => setYear(+e.target.value); $('year').onkeydown = e => {
 let raf = 0; $('slide').oninput = e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setYear(+e.target.value)); };
 $('prevr').onclick = () => { const y = recYears.filter(y => y < year).at(-1); if (y) setYear(y); };
 $('nextr').onclick = () => { const y = recYears.find(y => y > year); if (y) setYear(y); };
-$('root').onfocus = e => e.target.select();
+const find = s => { const v = s.trim(), k = core.norm(v); return T.P.find(p => tag(p) === v) || (k && T.P.find(p => core.norm(p.n) === k)) || (k && T.P.find(p => core.norm(p.n).includes(k))) || null; };
+$('root').onfocus = $('focus').onfocus = e => e.target.select();
 $('root').onchange = e => {
-  const v = e.target.value.trim(), k = core.norm(v), p = T.P.find(p => tag(p) === v) || (k && T.P.find(p => core.norm(p.n) === k)) || (k && T.P.find(p => core.norm(p.n).includes(k)));
-  if (p) { root = p; $('set').value = 'anc'; sel = null; } $('root').value = tag(root); regroup(); draw();
+  const p = find(e.target.value);
+  if (p) { root = p; focus = null; $('set').value = 'anc'; sel = null; } $('root').value = tag(root); regroup(); draw();
 };
 for (const i of ['set', 'links', 'living']) $(i).onchange = () => { sel = null; regroup(); draw(); };
 
@@ -132,7 +139,7 @@ const layerOn = displayKit.layers($('layers'), [
 ], { own: 'ny-year-map', onChange: () => draw() });
 /* How wide the chosen typeface runs, so map labels never overlap. */
 let zs = 1, wide = .56; const ctx = document.createElement('canvas').getContext('2d'), RULER = 'Montgomery Schenectady St. Lawrence';
-const reading = displayKit.reading($('read'), { own: 'ny-year-map', onChange: () => { measure(); if (res.map) view(); } });
+const reading = displayKit.reading($('read'), { own: 'ny-year-map', onChange: () => { measure(); if (res.map) draw(); } });
 function measure() {
   zs = reading.scale(); const cs = getComputedStyle(document.documentElement), w = (v, b) => { ctx.font = `${b} 100px ${cs.getPropertyValue(v)}`; return ctx.measureText(RULER).width / RULER.length / 100; };
   const b = document.documentElement.dataset.dbold; wide = Math.max(w('--body', b ? 800 : 650), w('--head', b ? 750 : 500)) * 1.03;
@@ -207,6 +214,7 @@ function compute() {
   return out;
 }
 function draw() {
+  if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
   res = compute(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
   $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
@@ -267,8 +275,9 @@ function cap(s) {
 const cty = o => o.then && !/^nca/.test(o.then) ? `${nameIn(o.then, year)} County` : 'outside any New York county';
 const nice = s => s.toLowerCase().replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/g, m => m[0].toUpperCase() + m.slice(1)).replace(/^abt\b/, 'about').replace(/^bef\b/, 'before').replace(/^aft\b/, 'after').replace(/^bet\b/, 'between');
 const basis = o => o.rec ? o.e.l : o.gap <= 0 ? o.e.l + (o.e.d.raw.match(/^\d{4}$/) ? '' : `, ${nice(o.e.d.raw)}`) : `last recorded ${o.e.d.per ? o.e.d.b : o.e.d.a}, ${o.gap} ${o.gap === 1 ? 'year' : 'years'} earlier: ${o.e.l}`;
+const relLink = (p, t) => ` <button class="rl" data-tree="${p.i}" title="Show this branch in the tree">${esc(t || 'Tree')}</button>`;
 function row(o) {
-  let h = `<b>${esc(o.p.n)}</b>${o.rel ? ` <i>${esc(o.rel)}</i>` : ''}<br>`;
+  let h = `<b>${esc(o.p.n)}</b>${relLink(o.p, o.rel)}<br>`;
   if (o.r && onMap(o.r)) {
     h += `<span class="dot${o.rec ? ' r' : ''}${o.county ? ' q' : ''}"></span><span class="w">${esc(o.name)}${o.county ? '' : `, ${esc(cty(o))}`}</span>`;
     if (!o.county && o.now !== o.then) h += ` <i>(${esc(Z.cname.get(o.now))} County today)</i>`;
@@ -290,13 +299,18 @@ function list() {
   if (f.length) h += `<p class="none">${f.join(' ')}</p>`;
   $('who').innerHTML = h;
 }
+function choose(b) {
+  if (b?.dataset.tree) { openTree(T.P[+b.dataset.tree]); return true; }
+  if (!b?.dataset.fix && !b?.dataset.co) return false;
+  fixes.set(b.dataset.s, b.dataset.fix ? { k: 'pt', g: Z.G.find(g => g.i === +b.dataset.fix), note: 'Placed by your choice' } : { k: 'co', c: b.dataset.co, note: 'Placed by your choice' }); regroup(); draw(); return true;
+}
 $('who').onclick = e => {
   const b = e.target.closest('button'), r = e.target.closest('.go');
   if (b?.dataset.more) { limit[b.dataset.more] = (limit[b.dataset.more] || 150) + 150; return list(); }
-  if (b?.dataset.fix || b?.dataset.co) { fixes.set(b.dataset.s, b.dataset.fix ? { k: 'pt', g: Z.G.find(g => g.i === +b.dataset.fix), note: 'Placed by your choice' } : { k: 'co', c: b.dataset.co, note: 'Placed by your choice' }); regroup(); return draw(); }
+  if (choose(b)) return;
   if (r) { const k1 = r.dataset.k, t = $('who').scrollTop; sel = sel === k1 ? null : k1; list(); $('who').scrollTop = t; if (sel) { const o = res.map.find(o => o.key === sel), x = o.x * k + tx, y = o.y * k + ty; if (x < 40 || y < 40 || x > W - 40 || y > H - 40) { tx += W / 2 - x; ty += H / 2 - y; } view(); const s = spots.find(s => s.keys.has(sel)); if (s) cap(s); } else { $('cap').hidden = true; pins(); } }
 };
-$('who').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('go')) { e.preventDefault(); e.target.click(); } };
+$('who').onkeydown = e => { if (e.target.tagName !== 'BUTTON' && (e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('go')) { e.preventDefault(); e.target.click(); } };
 const day = n => `${n % 100} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.floor(n / 100) % 100 - 1]}`;
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 function facts() {
@@ -314,10 +328,145 @@ function facts() {
   $('facts').innerHTML = f.map(t => `<li>${esc(t)}</li>`).join('');
 }
 $('copy').onclick = async e => {
-  const st = d => { const t = document.createElement('div'); t.innerHTML = d.replace(/<button.*?<\/button>/g, '').replace(/<br>/g, '\n   '); return '- ' + t.textContent; };
+  const st = d => { const t = document.createElement('div'); t.innerHTML = d.replace(/<button class="rl"[^>]*>(.*?)<\/button>/g, (m, x) => x === 'Tree' ? '' : x).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, '\n   '); return '- ' + t.textContent; };
   const s = [`New York in ${year}`, '', 'On the map', ...res.map.map(o => st(row(o))), '', 'Could not be placed', ...res.un.map(o => st(row(o))), '', 'Outside New York', ...res.out.map(o => st(row(o))), '', 'Alive, no place on record yet', ...res.silent.map(o => st(row(o)))].join('\n');
-  const b = e.currentTarget; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => b.textContent = 'Copy this year as text', 1800);
+  copyText(e.currentTarget, s);
 };
+async function copyText(b, s) { const t = b.textContent; b.disabled = true; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => { b.textContent = t; b.disabled = false; }, 1800); }
+/* ---------- tabs ---------- */
+function tab(v) {
+  view1 = v;
+  for (const e of document.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(v);
+  for (const b of document.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === v; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+  size(); draw();
+}
+document.querySelectorAll('[data-tab]').forEach((b, i, a) => {
+  b.onclick = () => tab(b.dataset.tab);
+  b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = a[(i + d + a.length) % a.length]; n.focus(); n.click(); } };
+});
+const toView = () => document.querySelector('.bar').scrollIntoView({ block: 'start' });
+
+/* ---------- timeline: every dated New York record ---------- */
+const isNY = r => onMap(r) || r.k === 'st' || r.k === 'amb' || r.ny;
+const more = new Set();
+function records() {
+  const by = new Map(), in1 = new Set(people().filter(shown)); let hid = 0;
+  for (const p of people()) {
+    if (!shown(p)) { if ([...p.ev, ...p.late].some(e => e.pl && isNY(rs(e.pl, e.d.a)))) hid++; continue; }
+    const once = new Set();
+    for (const e of [...p.ev, ...p.late, ...p.und]) {
+      if (!e.pl || e.kid && in1.has(e.who)) continue; // the child's own birth line already says it
+      const y = e.d ? e.d.a : null, r = rs(e.pl, y ?? p.b?.a ?? 1850); if (!isNY(r)) continue;
+      const same = [e.l, e.d?.raw, e.pl, e.kid && e.who.id].join('|'); if (once.has(same)) continue; once.add(same);
+      const key = e.kid ? 'k' + e.who.id + e.pl : e, o = by.get(key); // a marriage is one record shared by two people
+      if (o) o.ps.push(p); else by.set(key, { e, r, y, ps: [p] });
+    }
+  }
+  const years = new Map();
+  for (const o of [...by.values()].sort((a, b) => (a.y ?? 9999) - (b.y ?? 9999) || (a.e.d?.o ?? 0) - (b.e.d?.o ?? 0) || a.ps[0].n.localeCompare(b.ps[0].n))) (years.get(o.y) || years.set(o.y, []).get(o.y)).push(o);
+  return { years, hid };
+}
+function place(o) {
+  const { r, e, y } = o, Y = y && Math.min(y, Y1);
+  if (r.k === 'pt') {
+    const now = Z.cname.get(r.g.c) + ' County', id = Y >= Y0 ? Z.at(r.g, Y) : '', then = id && !/^nca/.test(id) ? nameIn(id, Y) + ' County' : '';
+    return `<span class="w">${esc(r.g.n)}, ${esc(then || now)}</span>${then && id !== r.g.c ? ` <i>(${esc(now)} today)</i>` : !then && y ? ' <i>(county today)</i>' : ''}`;
+  }
+  if (r.k === 'co') return `<span class="w">${esc(Z.cname.get(r.c))} County</span> <i>town not known</i>`;
+  return `<span class="w">"${esc(e.pl)}"</span> <i>${esc(r.why || '')}</i>`;
+}
+function entry(o) {
+  const { e, r, ps } = o, d = e.d && !/^\d{4}$/.test(e.d.raw) ? `, ${esc(nice(e.d.raw))}` : '';
+  const what = e.kid ? `child${shown(e.who) ? ' ' + esc(e.who.n) : ''} born` : esc(e.l);
+  const who = ps.map(p => { const g = anc.get(p); return `<b>${esc(p.n)}</b>${relLink(p, g ? core.rel(g.g, p.sex) : '')}`; }).join(' and ');
+  const pick = r.k === 'amb' ? '<br>' + r.cand.map(g => `<button data-fix="${g.i}" data-s="${esc(e.pl)}">${esc(g.n)}, ${esc(Z.cname.get(g.c))} County</button>`).join(' ') : '';
+  return `<div class="te">${who}<br>${what[0].toUpperCase() + what.slice(1)}${d}: ${place(o)}${pick}</div>`;
+}
+let tdata = null;
+function timeline() {
+  tdata = records(); const { years, hid } = tdata, ys = [...years.keys()].filter(y => y !== null), all = [...years.values()].flat(), who = new Set(all.flatMap(o => o.ps));
+  const s = (n, w, p = w + 's') => `${n.toLocaleString()} ${n === 1 ? w : p}`, n = all.length - (years.get(null)?.length || 0);
+  $('tsum').textContent = (ys.length ? `${s(ys.length, 'year')} with a New York record, ${ys[0]} to ${ys.at(-1)}: ${s(n, 'record')} for ${s(who.size, 'person', 'people')}${demo ? ', from an invented example tree' : ''}. Choose a year to see it on the map.` : 'No dated New York records for these people.') + (hid ? ` ${hid} who may be living ${hid === 1 ? 'is' : 'are'} left off.` : '');
+  $('copyt').hidden = !all.length;
+  const d0 = ys.length ? Math.floor(ys[0] / 10) : 0, d1 = ys.length ? Math.floor(ys.at(-1) / 10) : -1, c = []; for (let d = d0; d <= d1; d++) c.push(0);
+  for (const y of ys) c[Math.floor(y / 10) - d0] += years.get(y).length;
+  const top = Math.max(1, ...c), step = Math.ceil(c.length / Math.max(4, Math.min(24, ($('v-time').clientWidth - 40) / (52 * zs * Math.max(1, wide / .56)))));
+  $('bars').hidden = c.length < 2;
+  $('bars').innerHTML = c.map((n, i) => `<button data-d="${(d0 + i) * 10}" ${n ? '' : 'disabled'} title="${(d0 + i) * 10}s: ${s(n, 'record')}" aria-label="${(d0 + i) * 10}s: ${s(n, 'record')}"><i style="height:${Math.round(n / top * 88)}px"></i><span>${i % step ? '' : (d0 + i) * 10}</span></button>`).join('');
+  let h = '', last = 0;
+  for (const [y, a] of years) {
+    if (y !== null && last && y - last > 10) h += `<p class="gap">${y - last - 1} years with no New York record</p>`; if (y !== null) last = y;
+    const m = more.has(y) ? a.length : 12;
+    h += `<div class="ty" id="y${y}">${y === null ? '<h3>No date given</h3>' : y < Y0 ? `<h3>${y}</h3>` : `<button class="yb" data-y="${y}" aria-label="Show ${y} on the map">${y}</button>`}<div>${a.slice(0, m).map(entry).join('')}${a.length > m ? `<button data-ym="${y}">Show ${(a.length - m).toLocaleString()} more</button>` : ''}</div></div>`;
+  }
+  $('tl').innerHTML = h;
+}
+$('tl').onclick = e => {
+  const b = e.target.closest('button'); if (!b || choose(b)) return;
+  if (b.dataset.ym) { more.add(b.dataset.ym === 'null' ? null : +b.dataset.ym); timeline(); }
+  if (b.dataset.y) { year = +b.dataset.y; tab('map'); setYear(year); toView(); }
+};
+$('bars').onclick = e => { const d = +e.target.closest('button')?.dataset.d, y = d && [...tdata.years.keys()].find(y => y !== null && y >= d); if (y) $('y' + y).scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+$('copyt').onclick = e => {
+  const t = document.createElement('div'), txt = o => { t.innerHTML = entry(o).replace(/<button class="rl"[^>]*>(.*?)<\/button>/g, (m, x) => x === 'Tree' ? '' : `(${x})`).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, '. '); return '- ' + t.textContent.trim(); };
+  copyText(e.currentTarget, $('tsum').textContent.replace(' Choose a year to see it on the map.', '') + '\n' + [...tdata.years].map(([y, a]) => `\n${y ?? 'No date given'}\n${a.map(txt).join('\n')}`).join('\n'));
+};
+
+/* ---------- tree: one branch, oldest at the top ---------- */
+let ts = 1, tdim = [1, 1, 0, 0];
+function openTree(p) { focus = p === root ? null : p; regroup(); tab('tree'); toView(); }
+function span(p) { const y = [...p.ev, ...p.late].filter(e => e.pl && !e.d.bef && !e.d.aft && isNY(rs(e.pl, e.d.a))).map(e => e.d.a); return y.length ? [Math.min(...y), Math.max(...y)] : null; }
+function tree() {
+  const mode = $('links').value, F = focus || root, up = +$('gens').value, N = [], L = [], CAP = 600, kn = core.kin(root, F, mode); let next = 0;
+  const node = (p, x, r, o) => { const n = { p, x, r, ...o }; N.push(n); return n; }, link = (a, b, k) => L.push([a, b, k]);
+  const above = (p, r, seen) => { // parents over their child, father's side first
+    const ps = core.parents(p, mode).filter(x => !seen.has(x.p)).sort((a, b) => (b.birth - a.birth) || (a.p.sex === 'F') - (b.p.sex === 'F')), go = ps.length && r < up && N.length < CAP;
+    const s2 = new Set(seen).add(p), hi = go ? ps.map(x => [above(x.p, r + 1, s2), x.k]) : [];
+    const n = node(p, hi.length ? hi.reduce((s, h) => s + h[0].x, 0) / hi.length : next++, r, { cut: !go && ps.length ? 1 : 0 });
+    hi.forEach(([h, k]) => link(h, n, k)); return n;
+  };
+  const tie = (c, p) => core.parents(c, mode).find(x => x.p === p) || { k: '' };
+  if (!kn || !kn.b) { // an ancestor, or no link: everyone above, then the line down to the starting person
+    let cur = above(F, 0, new Set());
+    if (kn) for (let i = kn.a - 1; i >= 0; i--) {
+      const c = kn.up[i], t = tie(c, cur.p), o = core.parents(c, mode).find(x => x.p !== cur.p && !!x.birth === !!t.birth && x.k === t.k && x.p.sex !== cur.p.sex); let x = cur.x, ot = null;
+      if (o) { ot = node(o.p, cur.x + (cur.p.sex === 'F' ? -1 : 1), cur.r, {}); x = (cur.x + ot.x) / 2; }
+      const n = node(c, x, cur.r - 1, { line: 1 }); link(cur, n, t.k); if (ot) link(ot, n, o.k); cur = n;
+    }
+  } else { // a cousin, aunt, child and so on: two lines down from the ancestor they share
+    const top = node(kn.m, 0, 0, { line: 1 }), first = [kn.up[kn.a - 1], kn.down[kn.b - 1]].filter(Boolean), o = core.parents(first[0], mode).find(x => x.p !== kn.m && first.every(c => core.parents(c, mode).some(q => q.p === x.p)));
+    const ot = o && node(o.p, kn.m.sex === 'F' ? -1 : 1, 0, {}), mid = ot ? ot.x / 2 : 0, w = kn.a ? .75 : 0;
+    for (const [ln, x] of [[kn.up, mid - w], [kn.down, mid + w]]) { let cur = top; for (let i = ln.length - 2; i >= 0; i--) { const n = node(ln[i], x, cur.r - 1, { line: 1 }); link(cur, n, tie(ln[i], cur.p).k); if (cur === top && ot) link(ot, n, tie(ln[i], ot.p).k); cur = n; } }
+  }
+  const f = zs * Math.max(1, wide / .56), cw = Math.round(178 * f), ch = Math.round(112 * zs * Math.max(1, wide / .6)), gx = 18, gy = 40, pad = 24;
+  const x0 = Math.min(...N.map(n => n.x)), r1 = Math.max(...N.map(n => n.r)), X = n => pad + (n.x - x0) * (cw + gx), Yy = n => pad + (r1 - n.r) * (ch + gy);
+  const w = 2 * pad + (Math.max(...N.map(n => n.x)) - x0) * (cw + gx) + cw, h = 2 * pad + (r1 - Math.min(...N.map(n => n.r))) * (ch + gy) + ch;
+  const lines = L.map(([a, b, k]) => { const ax = X(a) + cw / 2, bx = X(b) + cw / 2, ay = Yy(a) + ch, by = Yy(b), m = ay + gy / 2 + (k ? 7 : 0); return `<path d="M${ax} ${ay}V${m}H${bx}V${by}"${k ? ' stroke-dasharray="5 4"' : ''}/>`; }).join('');
+  const card = n => {
+    const { p } = n, ok = shown(p), g = anc.get(p), y = ok && span(p), k = p === root ? 'Starting person' : p === F && kn ? kn.l[0].toUpperCase() + kn.l.slice(1) : g ? core.rel(g.g, p.sex) : '';
+    const life = ok && (p.b || p.d) ? `${p.b ? (p.b.ex ? '' : 'about ') + p.b.a : '?'} to ${p.d ? p.d.b : p.dead ? '?' : 'not recorded'}` : '';
+    const nb = L.find(l => l[0] === n && l[2]);
+    return `<button class="tc${n.line ? ' line' : ''}${p === F ? ' f' : ''}${p === root ? ' r' : ''}" data-p="${p.i}" style="left:${X(n)}px;top:${Yy(n)}px;width:${cw}px;height:${ch}px" title="${esc(nameOf(p))}"><b>${esc(nameOf(p))}</b>${k ? `<i>${esc(k)}${nb ? `, ${esc(nb[2] === 'other' ? 'not by birth' : nb[2])}` : ''}</i>` : nb ? `<i>${esc(nb[2])}</i>` : ''}${life ? `<span>${life}</span>` : ''}${n.cut ? '<u>↑ More above</u>' : ''}<span class="ny">${y ? `New York ${y[0]}${y[1] > y[0] ? ` to ${y[1]}` : ''}` : ''}</span></button>`;
+  };
+  $('ti').innerHTML = `<svg width="${w}" height="${h}" fill="none" stroke="var(--soft)" stroke-width="2">${lines}</svg>` + N.map(card).join('');
+  const fn = N.find(n => n.p === F); tdim = [w, h, X(fn) + cw / 2, Yy(fn) + ch / 2];
+  const you = nameOf(root), him = nameOf(F), kt = { adoptive: 'an adoptive', foster: 'a foster', step: 'a step' };
+  $('trel').innerHTML = (F === root ? `<b>${esc(you)}</b> and the generations above.` : kn ? `<b>${esc(him)}</b> is the <b>${esc(kn.l)}</b> of ${esc(you)}${kn.k ? `, through ${kt[kn.k] || 'a non-birth'} link` : ''}.` : `<b>${esc(him)}</b> has no parent link in this file to ${esc(you)}, so only ${esc(him)}'s own ancestors are drawn.`) + (demo ? ' Invented example tree.' : '') + (N.length >= CAP ? ` Only the first ${CAP} people are drawn. Choose someone near the top to go further.` : '');
+  for (const i of ['b-map', 'b-time', 'b-all']) $(i).hidden = F === root;
+  fitTree(.9, 1);
+}
+function setTs(s, cx, cy) { const t = $('tree'); ts = Math.max(.15, Math.min(1.6, s)); $('ti').style.transform = `scale(${ts})`; $('tw').style.width = tdim[0] * ts + 'px'; $('tw').style.height = tdim[1] * ts + 'px'; t.scrollLeft = cx * ts - t.clientWidth / 2; t.scrollTop = cy * ts - t.clientHeight / 2; }
+function fitTree(lo, hi) { const t = $('tree'); setTs(Math.max(lo, Math.min(hi, t.clientWidth / tdim[0], t.clientHeight / tdim[1])), tdim[2], tdim[3]); }
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+  const m = b.dataset.t, t = $('tree'), cx = (t.scrollLeft + t.clientWidth / 2) / ts, cy = (t.scrollTop + t.clientHeight / 2) / ts, d = .5;
+  if (m === 'home') return fitTree(.15, 1); if (m === 'in' || m === 'out') return setTs(ts * (m === 'in' ? 1.3 : 1 / 1.3), cx, cy);
+  t.scrollBy({ left: m === 'left' ? -d * t.clientWidth : m === 'right' ? d * t.clientWidth : 0, top: m === 'up' ? -d * t.clientHeight : m === 'down' ? d * t.clientHeight : 0, behavior: 'smooth' });
+});
+$('ti').onclick = e => { const b = e.target.closest('.tc'); if (b) { const p = T.P[+b.dataset.p]; focus = p === root ? null : p; regroup(); tree(); } };
+$('focus').onchange = e => { const p = find(e.target.value); if (p) focus = p === root ? null : p; regroup(); tree(); };
+$('gens').onchange = () => tree();
+$('b-all').onclick = () => { focus = null; regroup(); tree(); };
+for (const [b, v] of [['b-map', 'map'], ['b-time', 'time']]) $(b).onclick = () => { $('set').value = 'branch'; sel = null; regroup(); tab(v); };
 const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; $('map').style.setProperty('--mh', h + 'px'); fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
 W = $('map').clientWidth; H = $('map').clientHeight; $('map').style.setProperty('--mh', H + 'px'); measure(); home(); use(demoTree(), true); setYear(1838); reading.ready();
 const ro = new ResizeObserver(size); ro.observe($('map'));

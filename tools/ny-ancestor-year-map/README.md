@@ -12,6 +12,14 @@ If you host or change the page, keep that policy line.
 
 The example family in the page is invented.
 
+## Three views
+
+- **Map**: one year at a time.
+- **Timeline**: every year with a New York record, with the people and events. Burials and probate are listed here but never place anyone on the map.
+- **Tree**: one person's branch and their relationship to the starting person, oldest at the top. A branch can also be used to filter the map and timeline.
+
+People who may be living are left off the map and timeline, and appear without a name in the tree, unless the visitor asks for them.
+
 ## Display choices
 
 "Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, county lines, county colors, county names and town names. Highways start off, because they are modern. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.

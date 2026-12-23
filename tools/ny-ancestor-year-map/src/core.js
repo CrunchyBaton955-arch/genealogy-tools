@@ -55,6 +55,9 @@ const core = (() => {
   const SKIP = new Set(['BURI', 'CREM', 'PROB', 'SSN', '_FUN', '_DNA', 'NATI', 'CAST', 'DSCR', 'TITL', 'CHAN', 'SOUR', 'OBJE', 'NOTE', 'FAMC', 'FAMS', 'NAME', 'SEX', 'REFN', 'RELI', 'ALIA', 'ASSO', 'IDNO', 'BLES', 'BAPL', 'ENDL', 'SLGC', 'SLGS', 'CONL', '_PHOTO']);
   const SKIPTYPE = /obit|funeral|burial|cremat|probate|estate|grave|dna|ssn|social security/i;
 
+  // Still New York records, so the timeline lists them, but they never place a living person on the map.
+  const LATE = { BURI: 'buried', CREM: 'cremated', PROB: 'probate' }, LATETYPE = /funeral|burial|cremat|probate|estate|grave/i;
+
   function parse(text) {
     if (!/^\ufeff?\s*0\s+HEAD/.test(text.slice(0, 200))) throw Error('That does not look like a GEDCOM file. A GEDCOM ends in .ged and starts with the line "0 HEAD".');
     const recs = []; let st = [], skipped = 0;
@@ -70,21 +73,19 @@ const core = (() => {
     }
     const get = (n, t) => n.c.find(x => x.t === t), all = (n, t) => n.c.filter(x => x.t === t), ref = v => v.replace(/@/g, '');
     const P = new Map(), F = new Map();
-    const evs = (n, into) => {
+    const evs = (n, into, late, und) => {
       for (const e of n.c) {
-        if (SKIP.has(e.t)) continue;
-        const ty = get(e, 'TYPE')?.v || '';
-        if (SKIPTYPE.test(ty)) continue;
+        const ty = get(e, 'TYPE')?.v || '', after = LATE[e.t] || (!SKIP.has(e.t) && LATETYPE.test(ty) ? ty.toLowerCase() : '');
+        if (!after && (SKIP.has(e.t) || SKIPTYPE.test(ty))) continue;
         const d = date(get(e, 'DATE')?.v); let pl = get(e, 'PLAC')?.v || '';
         if (!pl) { const ad = get(e, 'ADDR'); if (ad) pl = ['CITY', 'STAE', 'CTRY'].map(t => get(ad, t)?.v).filter(Boolean).join(', '); }
-        if (!d) continue;
-        into.push({ t: e.t, d, pl: pl.trim(), l: LABEL[e.t] || (ty || e.t.replace(/^_/, '')).toLowerCase() });
+        (d ? after ? late : into : und).push({ t: e.t, d, pl: pl.trim(), l: after || LABEL[e.t] || (ty || e.t.replace(/^_/, '')).toLowerCase() });
       }
     };
     for (const r of recs) if (r.t === 'INDI') {
       const nm = (get(r, 'NAME')?.v || '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim() || 'Name not given';
-      const p = { id: r.id, n: nm, sex: get(r, 'SEX')?.v[0] || '', ev: [], par: [], i: P.size };
-      evs(r, p.ev);
+      const p = { id: r.id, n: nm, sex: get(r, 'SEX')?.v[0] || '', ev: [], late: [], und: [], par: [], i: P.size };
+      evs(r, p.ev, p.late, p.und);
       const dt = (...t) => { for (const k of t) for (const e of all(r, k)) { const d = date(get(e, 'DATE')?.v); if (d) return d; } return null; };
       p.b = dt('BIRT', 'CHR', 'BAPM'); p.d = dt('DEAT', 'BURI', 'CREM');
       p.dead = ['DEAT', 'BURI', 'CREM', 'PROB'].some(t => get(r, t) && get(r, t).v !== 'N');
@@ -99,8 +100,8 @@ const core = (() => {
     let odd = 0; const kidsOf = new Map();
     for (const p of P.values()) for (const f of p.famc) kidsOf.has(f.f) ? kidsOf.get(f.f).push(p) : kidsOf.set(f.f, [p]);
     for (const r of recs) if (r.t === 'FAM') {
-      const h = P.get(ref(get(r, 'HUSB')?.v || '')), w = P.get(ref(get(r, 'WIFE')?.v || '')), fe = [];
-      evs(r, fe); for (const x of [h, w]) if (x) x.ev.push(...fe);
+      const h = P.get(ref(get(r, 'HUSB')?.v || '')), w = P.get(ref(get(r, 'WIFE')?.v || '')), fe = [], fl = [], fu = [];
+      evs(r, fe, fl, fu); for (const x of [h, w]) if (x) { x.ev.push(...fe); x.late.push(...fl); x.und.push(...fu); }
       const kids = new Map(all(r, 'CHIL').map(c => [ref(c.v), c]));
       for (const p of kidsOf.get(r.id) || []) if (!kids.has(p.id)) kids.set(p.id, { c: [] });
       for (const [id, c] of kids) {
@@ -112,7 +113,7 @@ const core = (() => {
           if (kid.adop?.f === r.id && (kid.adop.w === 'BOTH' || kid.adop.w === who)) k = 'adopted';
           const nb = nonbirth(k); if (nb) odd++;
           if (!kid.par.some(q => q.p === x)) kid.par.push({ p: x, birth: !nb, k: nb ? kindOf(k) : '' });
-          if (!nb && kid.b && kid.bp) x.ev.push({ t: 'child', d: x === w ? kid.b : { ...kid.b, ex: false }, pl: kid.bp, l: 'a child was born here', kid: 1 });
+          if (!nb && kid.b && kid.bp) x.ev.push({ t: 'child', d: x === w ? kid.b : { ...kid.b, ex: false }, pl: kid.bp, l: 'a child was born here', kid: 1, who: kid });
         }
       }
     }
@@ -135,15 +136,17 @@ const core = (() => {
 
   /* ---------- ancestors ---------- */
   // mode: all | birth | adopt (an adoptive parent replaces the birth parents where both are recorded)
+  function parents(p, mode) {
+    if (mode === 'birth') return p.par.filter(x => x.birth);
+    if (mode === 'adopt' && p.par.some(x => x.k === 'adoptive')) return p.par.filter(x => x.k === 'adoptive');
+    return p.par;
+  }
   function ancestors(root, mode) {
     const g = new Map([[root, { g: 0, k: '' }]]); let q = [root];
     while (q.length) {
       const nx = [];
       for (const p of q) {
-        let ps = p.par;
-        if (mode === 'birth') ps = ps.filter(x => x.birth);
-        if (mode === 'adopt' && ps.some(x => x.k === 'adoptive')) ps = ps.filter(x => x.k === 'adoptive');
-        for (const x of ps) if (!g.has(x.p)) { const me = g.get(p); g.set(x.p, { g: me.g + 1, k: x.k || me.k, s: x.p.sex }); nx.push(x.p); }
+        for (const x of parents(p, mode)) if (!g.has(x.p)) { const me = g.get(p); g.set(x.p, { g: me.g + 1, k: x.k || me.k, s: x.p.sex, from: p }); nx.push(x.p); }
       }
       q = nx;
     }
@@ -157,6 +160,29 @@ const core = (() => {
     if (g === 3) return 'Great-grand' + w;
     const n = g - 2, o = n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
     return n + o + ' great-grand' + w;
+  }
+
+  // How p is related to root through their nearest shared ancestor m: up is the line from root to m, down the line from p to m.
+  function kin(root, p, mode) {
+    const A = ancestors(root, mode), B = ancestors(p, mode); let m = null, best = Infinity;
+    for (const [q, b] of B) { const a = A.get(q); if (a && a.g + b.g < best) { best = a.g + b.g; m = q; } }
+    if (!m) return null;
+    const line = (M, q) => { const o = []; for (; q; q = M.get(q).from) o.unshift(q); return o; };
+    const up = line(A, m), down = line(B, m), a = up.length - 1, b = down.length - 1, s = p.sex, k = A.get(m).k || B.get(m).k;
+    const sx = (m, f, x) => s === 'M' ? m : s === 'F' ? f : x, nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+    const great = (n, w) => n === 0 ? w : n === 1 ? 'great-' + w : `${nth(n)} great-${w}`;
+    let l;
+    if (!b) l = rel(a, s).toLowerCase();
+    else if (!a) l = b === 1 ? sx('son', 'daughter', 'child') : great(b - 2, sx('grandson', 'granddaughter', 'grandchild'));
+    else {
+      const pa = parents(up[a - 1], mode), pb = parents(down[b - 1], mode), half = pa.length === 2 && pb.length === 2 && pa.filter(x => pb.some(y => y.p === x.p)).length === 1;
+      if (a === 1 && b === 1) l = sx('brother', 'sister', 'sibling');
+      else if (b === 1) l = great(a - 2, sx('uncle', 'aunt', 'aunt or uncle'));
+      else if (a === 1) l = great(b - 2, sx('nephew', 'niece', 'niece or nephew'));
+      else { const r = Math.abs(a - b); l = `${nth(Math.min(a, b) - 1)} cousin${r ? r === 1 ? ' once removed' : r === 2 ? ' twice removed' : ` ${r} times removed` : ''}`; }
+      if (half) l = 'half ' + l;
+    }
+    return { m, up, down, a, b, k, l };
   }
 
   /* ---------- places ---------- */
@@ -272,6 +298,6 @@ const core = (() => {
     const nx = pl.find(q => q.d.a > Y);
     return { s: 'yes', guess, at: [{ e, r: rs(e.pl, e.d.a), rec: false, gap: Y - (e.d.per ? e.d.b : e.d.a), same: nx && nx.pl === e.pl ? nx : null }] };
   }
-  return { NOW, norm, decode, date, parse, ancestors, rel, gazetteer, where };
+  return { NOW, norm, decode, date, parse, parents, ancestors, rel, kin, gazetteer, where };
 })();
 if (typeof module !== 'undefined') module.exports = core;
