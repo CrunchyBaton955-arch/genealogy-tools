@@ -1,0 +1,10 @@
+# Family trees never belong in this repository, not even for testing
+*.ged
+*.gedcom
+*.GED
+*.ftm
+*.ftmb
+*.rmtree
+
+node_modules/
+.DS_Store
