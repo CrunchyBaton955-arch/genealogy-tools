@@ -26,6 +26,11 @@ for (const id in born) {
   if (m && born[id][0] > 16840000) D.born[id] = title(m[1]);
 }
 
+// County seats, links and census counts, for the box that opens when a county is chosen
+const counties = JSON.parse(read(dir + '/counties.json')), population = JSON.parse(read(dir + '/population.json'));
+D.info = {};
+for (const id in counties) D.info[id] = { ...counties[id], pop: population[id] || {} };
+
 const font = (name, weight, file) => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'node_modules', file)).toString('base64')}) format("woff2");font-weight:${weight};font-display:swap}`;
 const put = (html, mark, text) => { if (!html.includes(mark)) throw Error(mark + ' is missing from page.html'); return html.split(mark).join(text); };
 

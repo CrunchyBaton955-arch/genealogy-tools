@@ -69,4 +69,10 @@ assert.equal(P(1).ev.length, 0); assert.deepEqual(P(1).late.map(e => [e.l, e.d.a
 
 assert.throws(() => core.parse('hello'), /does not look like a GEDCOM/);
 
+// County details: a page for all 62 counties, seats in date order, and censuses that add up to the published state totals
+const info = JSON.parse(fs.readFileSync(__dirname + '/../data/counties.json')), pop = JSON.parse(fs.readFileSync(__dirname + '/../data/population.json'));
+assert.equal(Object.keys(pop).length, 62); assert.deepEqual(Object.keys(info).filter(c => info[c].web).sort(), Object.keys(pop).sort());
+for (const [c, i] of Object.entries(info)) { const y = (i.seats || []).map(s => s[0]); assert.deepEqual(y, [...new Set(y)].sort((a, b) => a - b), c); }
+for (const [y, t] of [[1790, 340120], [1850, 3097394], [1890, 6003174 - 5321], [1900, 7268894], [1950, 14830192], [2020, 20201249]]) assert.equal(Object.values(pop).reduce((n, p) => n + (p[y] || 0), 0), t, y); // 1890: reservations counted outside the counties
+
 console.log(`ok: ${places.length} places, ${dates.length} dates, county history, ANSEL, adoptive links`);

@@ -29,4 +29,16 @@ This repository keeps the stricter terms for its adapted copy. If you want the b
 | Canals (`canals`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of Nineteenth Century U.S. Canals" (March 2017) | Used with Professor Atack's permission (23 December 2026) for this free, non-commercial tool; ask him about other uses. The [download page](https://my.vanderbilt.edu/jeremyatack/data-downloads/) asks for this citation |
 | Railroads (`rail`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of U.S. Railroads for 1826-1911" (May 2016; revised October 2023) | Same |
 
+## `population.json` and `counties.json`
+
+These two hold nothing from the atlas, so its licence does not reach them.
+
+| Part | Source | Terms |
+|---|---|---|
+| Counts, 1790 to 1990 | Richard L. Forstall, comp., *Population of States and Counties of the United States: 1790 to 1990* (U.S. Census Bureau, 1996); 1900 to 1990 by way of the [NBER data file](https://www.nber.org/research/data/census-us-decennial-county-population-data-1900-1990) | U.S. government work, public domain |
+| Counts, 2000 to 2020 | U.S. Census Bureau, centers of population files | U.S. government work, public domain |
+| County seats to 1860 | J. H. French, *Gazetteer of the State of New York* (Syracuse: R. P. Smith, 1860) | Public domain |
+| Later county seats | Named county by county in `counties.json` (`src`); facts only, in our own words | Facts |
+| County genealogy sites | The [NYGenWeb county list](https://nygenweb.net/county.htm), read 23 December 2026 | Links only |
+
 None of these organisations or authors endorses this tool.

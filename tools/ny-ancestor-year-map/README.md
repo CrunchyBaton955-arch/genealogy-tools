@@ -2,7 +2,7 @@
 
 Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. New York only, one year at a time.
 
-The result is one HTML file of about 1.4 MB. It works offline and can be hosted anywhere.
+The result is one HTML file of about 1.5 MB. It works offline and can be hosted anywhere.
 
 ## Your tree stays with you
 
@@ -19,6 +19,10 @@ The example family in the page is invented.
 - **Tree**: one person's branch and their relationship to the starting person, oldest at the top. A branch can also be used to filter the map and timeline.
 
 People who may be living are left off the map and timeline, and appear without a name in the tree, unless the visitor asks for them.
+
+## County details
+
+Click a county, or pick it from the list, for that county in the chosen year: when it was created and from what, its seat then, the nearest census counts, who in the tree was there, and its NYGenWeb site. Seats, links and sources are kept by hand in `data/counties.json`. A date that could not be traced is described as not traced, never guessed.
 
 ## Display choices
 
@@ -47,18 +51,23 @@ To put your own site's bars on the page: `node build.js --header top.html --foot
 
 ## Rebuild the map data
 
-You only need this to change the map itself. It downloads about 200 MB and takes about two minutes. Needs Python 3, `curl` and `unzip`.
+You only need this to change the map itself. It downloads about 200 MB and takes about two minutes. Needs Python 3, `curl`, `unzip` and `pdftotext` (Poppler).
 
 ```sh
 npm ci
 pip install -r pipeline/requirements.txt
-npm run data                   # downloads/, then work/data.json and work/born.json
+npm run data                   # downloads/, then work/data.json, born.json and population.json
+cp data/counties.json work/     # kept by hand, not built
 node build.js --data work      # try the page with the new data
 ```
 
-If it looks right, copy both files from `work/` into `data/`.
+If it looks right, copy the built files from `work/` into `data/`.
 
 **Why the finished data is in git:** the page cannot be built or tested without it, the sources can move or change, and a rebuild is not identical to the byte. On 23 December 2026 a rebuild from fresh downloads matched exactly for the place list, county histories, rivers, canals, railroads and creation notes. The outlines and lakes differed slightly from rounding and simplifying; county label points moved by 800 metres at most. The downloads and the built page are not in git, because both can be made from what is.
+
+## Versions
+
+Below 1.0.0 until the tool is finished. Versions first labelled 1.0.0, 1.1.0, 1.2.0 and 1.2.1 are now counted as 0.1.0, 0.2.0, 0.3.0 and 0.3.1. The current version is in `package.json` and at the foot of the page.
 
 ## Limits
 
