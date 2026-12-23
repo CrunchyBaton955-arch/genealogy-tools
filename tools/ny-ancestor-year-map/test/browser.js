@@ -1,0 +1,53 @@
+// Opens the built page in Chromium and checks the promises it makes. Run: npm run build && npm run test:browser
+// Needs Playwright (npm i --no-save playwright). The trees loaded here are generated below; no real tree is ever read.
+// Add --shots to save screenshots to work/.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { chromium } = require('playwright');
+const page0 = 'file://' + path.join(__dirname, '../dist/index.html');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yearmap-'));
+const file = (name, text) => { const f = path.join(tmp, name); fs.writeFileSync(f, text); return f; };
+
+// A big invented tree whose names and places try to inject HTML
+const N = 40000, gen = i => Math.floor(Math.log2(i)) * 28, big = ['0 HEAD', '1 CHAR UTF-8'];
+for (let i = 1; i <= N; i++) big.push(`0 @I${i}@ INDI`, `1 NAME <img src=x onerror=window.pwn=1> P${i} /X/`, '1 BIRT', `2 DATE ${1910 - gen(i)}`, '2 PLAC <b>Troy</b>, Rensselaer, New York', '1 DEAT', `2 DATE ${1980 - gen(i)}`, ...(2 * i <= N ? [`1 FAMC @F${i}@`] : []));
+for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i}@`, `1 WIFE @I${2 * i + 1}@`, `1 CHIL @I${i}@`);
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage(), net = [], errors = [];
+    p.on('request', r => /^(file|data):/.test(r.url()) || net.push(r.url()));
+    p.on('pageerror', e => errors.push(e.message));
+    const msg = () => p.textContent('#msg'), year = async y => { await p.fill('#year', String(y)); await p.press('#year', 'Enter'); };
+
+    await p.goto(page0);
+    assert.match(await p.textContent('#ss'), /ancestors? in New York, from an invented example tree/);
+    if (process.argv.includes('--shots')) {
+      fs.mkdirSync(path.join(__dirname, '../work'), { recursive: true });
+      await p.screenshot({ path: path.join(__dirname, '../work/wide.png') });
+    }
+    await year(1905); assert.equal(await p.textContent('#sy'), '1905');
+    await p.click('.pin'); assert.ok(await p.isVisible('#cap'));
+
+    // Loading works with the network off, hostile text stays text, and nothing is stored
+    await ctx.setOffline(true);
+    await p.setInputFiles('#file', file('big.ged', big.join('\n')));
+    await p.waitForFunction(() => /40,000 people read/.test(document.getElementById('msg').textContent));
+    assert.equal(await p.evaluate(() => window.pwn), undefined);
+    assert.equal(await p.evaluate(() => document.cookie), '');
+    await p.setInputFiles('#file', file('x.ged', 'hello'));
+    await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
+    await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
+
+    // The page's own policy refuses connections even when the network is on
+    await ctx.setOffline(false);
+    assert.equal(await p.evaluate(() => fetch('https://example.com').then(() => 'allowed', () => 'refused')), 'refused');
+    assert.deepEqual(net, []); assert.deepEqual(errors, []);
+
+    // No sideways scrolling on a phone
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 } }); await phone.goto(page0);
+    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.argv.includes('--shots')) await phone.screenshot({ path: path.join(__dirname, '../work/phone.png') });
+    console.log('ok: example tree, 40,000 people offline, hostile names, policy, phone width');
+  } finally { await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
+})().catch(e => { console.error(e); process.exit(1); });
