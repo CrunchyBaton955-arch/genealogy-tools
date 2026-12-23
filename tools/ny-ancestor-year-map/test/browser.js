@@ -26,6 +26,8 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       fs.mkdirSync(path.join(__dirname, '../work'), { recursive: true });
       await p.screenshot({ path: path.join(__dirname, '../work/wide.png') });
     }
+    // Leaving the page forgets the tree, so every outside link must open its own tab
+    assert.deepEqual(await p.$$eval('a[href^=http]', a => a.filter(e => e.target !== '_blank' || !e.rel.includes('noopener')).map(e => e.href)), []);
     await year(1905); assert.equal(await p.textContent('#sy'), '1905');
     await p.click('.pin'); assert.ok(await p.isVisible('#cap'));
 
