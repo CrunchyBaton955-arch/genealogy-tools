@@ -26,15 +26,47 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       fs.mkdirSync(path.join(__dirname, '../work'), { recursive: true });
       await p.screenshot({ path: path.join(__dirname, '../work/wide.png') });
     }
+    // Leaving the page forgets the tree, so every outside link must open its own tab
+    assert.deepEqual(await p.$$eval('a[href^=http]', a => a.filter(e => e.target !== '_blank' || !e.rel.includes('noopener')).map(e => e.href)), []);
     await year(1905); assert.equal(await p.textContent('#sy'), '1905');
     await p.click('.pin'); assert.ok(await p.isVisible('#cap'));
+
+    // Every map layer switch changes the map and switches back; only the choices are stored
+    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #labels text, #pins text.pl')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}`).join());
+    await year(1838); await p.click('#laybox summary');
+    for (let i = 0; i < 2; i++) await p.click('[data-m=in]'); // unbuilt reservoirs show only when zoomed in
+    for (const id of await p.$$eval('[data-layer]', a => a.map(e => e.dataset.layer))) {
+      const before = await drawn(); await p.click(`[data-layer=${id}]`);
+      if (id !== 'canals') assert.notEqual(await drawn(), before, id + ' switch does nothing');
+      await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
+    }
+    await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
+
+    // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top
+    await p.click('#tab-time'); assert.match(await p.textContent('#tsum'), /years with a New York record, 1762 to 2009/);
+    assert.match(await p.textContent('#y1776'), /Reuben Lord.*Born: Cherry Valley, Tryon County \(Otsego County today\)/);
+    await p.click('#y1862 [data-y]'); assert.ok(await p.isVisible('#map')); assert.equal(await p.textContent('#sy'), '1862');
+    await p.click('#tab-time'); await p.click('#y1776 [data-tree]');
+    assert.match(await p.textContent('#trel'), /Reuben Lord is the 3rd great-grandfather of Eleanor Whitlock/);
+    const tops = await p.$$eval('.tc', a => Object.fromEntries(a.map(e => [e.title, parseFloat(e.style.top)])));
+    assert.ok(tops['Reuben Lord'] < tops['Phebe Lord'] && tops['Phebe Lord'] < tops['Eleanor Whitlock']); assert.ok(!('Frank Teller' in tops));
+    await p.click('#b-map'); assert.match(await p.textContent('#set option:checked'), /Branch of Reuben Lord/); assert.ok(!(await p.textContent('#who')).includes('Teller'));
+    await p.selectOption('#set', 'anc');
+
+    await p.click('#readbox summary'); await p.check('input[name=kit-font][value=lexend]'); await p.check('input[name=kit-size][value=l]');
+    await p.reload();
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.dfont + document.documentElement.style.fontSize), 'lexend112.5%');
+    const stored = () => p.evaluate(() => JSON.stringify({ ...localStorage })), choices = await stored();
+    assert.deepEqual(JSON.parse(choices), { 'reader-settings': '{"font":"lexend","size":"l"}', 'ny-year-map-layers': '{"lakes":0}' });
 
     // Loading works with the network off, hostile text stays text, and nothing is stored
     await ctx.setOffline(true);
     await p.setInputFiles('#file', file('big.ged', big.join('\n')));
     await p.waitForFunction(() => /40,000 people read/.test(document.getElementById('msg').textContent));
+    for (const t of ['time', 'tree', 'map']) { const s = Date.now(); await p.click('#tab-' + t); assert.ok(Date.now() - s < 5000, t + ' is slow'); }
+    await p.selectOption('#set', 'all'); await p.click('#tab-time'); await p.click('#tab-map');
     assert.equal(await p.evaluate(() => window.pwn), undefined);
-    assert.equal(await p.evaluate(() => document.cookie), '');
+    assert.equal(await p.evaluate(() => document.cookie), ''); assert.equal(await stored(), choices);
     await p.setInputFiles('#file', file('x.ged', 'hello'));
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
     await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
@@ -46,7 +78,7 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
 
     // No sideways scrolling on a phone
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } }); await phone.goto(page0);
-    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const t of ['time', 'tree', 'map']) { await phone.click('#tab-' + t); assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t + ' scrolls sideways'); }
     if (process.argv.includes('--shots')) await phone.screenshot({ path: path.join(__dirname, '../work/phone.png') });
     console.log('ok: example tree, 40,000 people offline, hostile names, policy, phone width');
   } finally { await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); }

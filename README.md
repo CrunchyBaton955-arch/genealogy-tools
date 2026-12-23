@@ -8,7 +8,7 @@ Small tools for family historians. Each one runs in your browser. **Files you lo
 
 ## Layout
 
-Each tool has its own folder under `tools/`, with its own README, build, tests and data licence. Nothing is shared between tools.
+Each tool has its own folder under `tools/`, with its own README, build, tests and data licence. The one shared part is `shared/display-kit/`: the standard reading settings and map layer switches, built into each page.
 
 ## House rules
 

@@ -59,6 +59,14 @@ const ged = ['0 HEAD', '1 CHAR UTF-8',
   '0 @F2@ FAM', '1 HUSB @I4@', '1 WIFE @I5@', '1 CHIL @I1@', '2 _FREL Adopted', '2 _MREL Adopted', '0 TRLR'].join('\n');
 const tree = core.parse(ged), ids = mode => [...core.ancestors(tree.byId.get('I1'), mode).keys()].map(p => p.id).sort().join();
 assert.equal(ids('all'), 'I1,I2,I3,I4,I5'); assert.equal(ids('birth'), 'I1,I2,I3'); assert.equal(ids('adopt'), 'I1,I4,I5');
+// Relationship names, and burials that reach the timeline but never the map
+const fam = (n, h, w, ...kids) => [`0 @F${n}@ FAM`, `1 HUSB @P${h}@`, `1 WIFE @P${w}@`, ...kids.map(k => `1 CHIL @P${k}@`)];
+const kinTree = core.parse(['0 HEAD', '1 CHAR UTF-8', ...Array.from({ length: 16 }, (_, i) => i + 1).flatMap(i => [`0 @P${i}@ INDI`, `1 NAME Test ${i} /Sample/`, `1 SEX ${i % 2 ? 'M' : 'F'}`, ...(i === 1 ? ['1 BURI', '2 DATE 1901', '2 PLAC Ithaca, Tompkins, New York'] : [])]),
+  ...fam(1, 1, 2, 3, 5), ...fam(2, 3, 4, 7, 8), ...fam(3, 5, 6, 9), ...fam(4, 7, 10, 11), ...fam(5, 3, 12, 13), ...fam(6, 9, 14, 15), '0 TRLR'].join('\n'));
+const P = i => kinTree.byId.get('P' + i), kin = (a, b) => core.kin(P(a), P(b), 'all')?.l ?? null;
+for (const [a, b, want] of [[11, 1, 'great-grandfather'], [7, 8, 'sister'], [7, 13, 'half brother'], [7, 5, 'uncle'], [11, 5, 'great-uncle'], [5, 7, 'nephew'], [7, 9, '1st cousin'], [11, 9, '1st cousin once removed'], [11, 15, '2nd cousin'], [1, 11, 'great-grandson'], [3, 7, 'son'], [11, 16, null], [11, 11, 'starting person']]) assert.equal(kin(a, b), want, `${b} to ${a}`);
+assert.equal(P(1).ev.length, 0); assert.deepEqual(P(1).late.map(e => [e.l, e.d.a]), [['buried', 1901]]);
+
 assert.throws(() => core.parse('hello'), /does not look like a GEDCOM/);
 
 console.log(`ok: ${places.length} places, ${dates.length} dates, county history, ANSEL, adoptive links`);
