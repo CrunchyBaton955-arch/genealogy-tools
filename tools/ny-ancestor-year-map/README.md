@@ -1,0 +1,61 @@
+# NY ancestor year map
+
+Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. New York only, one year at a time.
+
+The result is one HTML file of about 1 MB. It works offline and can be hosted anywhere.
+
+## Your tree stays with you
+
+The page reads the file inside your browser. It is **never uploaded** and nothing is saved: no account, no cookies, no tracking. A Content-Security-Policy line near the top of the page (`connect-src 'none'`) tells the browser to refuse connections, and `test/browser.js` checks that it does. People who may be living are left off unless you ask for them.
+
+If you host or change the page, keep that policy line.
+
+The example family in the page is invented.
+
+## Build
+
+Needs Node 18 or later.
+
+```sh
+npm ci
+npm run build      # writes dist/index.html
+npm test           # place, date and file-reading rules
+```
+
+`npm run test:browser` checks the built page in Chromium. Install Playwright first: `npm i --no-save playwright && npx playwright install chromium`.
+
+To put your own site's bars on the page: `node build.js --header top.html --footer foot.html` writes `dist/site.html` as well.
+
+| Folder | Holds |
+|---|---|
+| `src/` | `page.html` (words and styles), `core.js` (GEDCOM, dates, places, who was where), `app.js` (map and lists) |
+| `data/` | The finished map data, and its licence |
+| `pipeline/` | Everything needed to make that data again from the original downloads |
+| `test/` | Tests. Every tree in them is generated |
+
+## Rebuild the map data
+
+You only need this to change the map itself. It downloads about 150 MB and takes about two minutes. Needs Python 3, `curl` and `unzip`.
+
+```sh
+npm ci
+pip install -r pipeline/requirements.txt
+npm run data                   # downloads/, then work/data.json and work/born.json
+node build.js --data work      # try the page with the new data
+```
+
+If it looks right, copy both files from `work/` into `data/`.
+
+**Why the finished data is in git:** the page cannot be built or tested without it, the sources can move or change, and a rebuild is not identical to the byte. On 23 December 2026 a rebuild from fresh downloads matched exactly for the place list, county histories, rivers, canals, railroads and creation notes. The outlines and lakes differed slightly from rounding and simplifying; county label points moved by 800 metres at most. The downloads and the built page are not in git, because both can be made from what is.
+
+## Limits
+
+- County lines are as of 31 December of the chosen year, from 1683. Town lines are not shown.
+- Lakes have today's shapes. Thirteen reservoirs appear from the year they were filled; others are left off because their dates were not checked.
+- Railroad data ends in 1911, so none are drawn after that.
+
+## Sources and licence
+
+County boundaries: Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010). Other data: USGS, U.S. Census Bureau, Natural Earth, and Jeremy Atack (Vanderbilt University). Full credits: [data/LICENSE.md](data/LICENSE.md).
+
+The code is MIT. **The data, and any built page containing it, are CC BY-NC-SA 2.5**: credit it, do not sell it or put adverts on it, and share changes on the same terms. See [LICENSE.md](../../LICENSE.md).

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>NY ancestors by year</title>
+<meta name="claude:search" content="A map tool for family historians. Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. Hand-tinted atlas look, with a list of people, sources and places that could not be mapped. The file is read in the browser and never sent anywhere. Also known as a genealogy year map or historical county ancestor map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15141b);--ink:light-dark(#1b1a24,#f1eef4);--soft:light-dark(#56535f,#b5b0bf);--line:light-dark(#d5d2db,#3a3744);--band:light-dark(#f7e3a4,#3d3417);--card:light-dark(#f7f6f9,#201e28);--pin:light-dark(#a80f3c,#ff7d9f);--pinink:light-dark(#fff,#1b1a24);
+--sea:light-dark(#c4dde6,#10313d);--sealine:light-dark(#6f9fb0,#3f7487);--land:light-dark(#f1eff0,#25232c);--cty:light-dark(#5d5566,#0f0e14);--halo:light-dark(#ffffffd9,#15141bd9);
+--w0:light-dark(#f4c3c1,#6b3a42);--w1:light-dark(#f8e39a,#6a5a26);--w2:light-dark(#cbe0ac,#465c33);--w3:light-dark(#f6cc9f,#70492a);--w4:light-dark(#d9c9e8,#4f4166);--w5:light-dark(#e9d9b8,#5c4d38);--w6:light-dark(#b9dcc6,#2f5748);--w7:light-dark(#efb7d0,#6a3556);--w8:light-dark(#e3e3a0,#57572a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin Variable","Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Besley Variable",Besley,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,3.3vw,44px);font-weight:700}h2{font-size:clamp(24px,2.6vw,32px);font-weight:650}h3{font-size:18px;font-weight:650}
+p{margin:0}a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(20px,3vw,36px) max(3vw,16px)}.in{max-width:1400px;margin:auto}
+header{background:var(--band)}header.band{padding-block:clamp(16px,1.8vw,24px)}header .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 48px;align-items:center}
+header p{max-width:66ch;margin-top:8px}
+button,.btn,input,select{font:inherit;color:inherit;min-height:44px;border-radius:6px}
+button,.btn{border:1.5px solid var(--ink);background:transparent;padding:8px 16px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.btn:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.main{background:var(--ink);color:var(--bg)}.main:hover{background:color-mix(in srgb,var(--ink) 82%,var(--bg))}
+:focus-visible,.btn:focus-within{outline:3px solid var(--pin);outline-offset:2px}
+input,select{border:1.5px solid var(--soft);background:var(--bg);padding:8px 12px;font-size:16px;max-width:100%}
+#file{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.load{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lock{margin-top:12px;font-size:15px}.lock b{font-weight:700}
+#msg{font-weight:600;margin-top:10px}#msg.bad{color:light-dark(#a80f3c,#ff9db5)}#msg:empty{display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;padding-block:12px 6px}
+.yr{display:flex;gap:6px;align-items:center}.yr button{padding:8px 11px}
+#year{font:700 40px/1 "Besley Variable",Besley,Georgia,serif;width:3.35em;text-align:center;height:60px;border-color:var(--ink);-moz-appearance:textfield;padding:0}
+#year::-webkit-inner-spin-button{display:none}
+.f{display:grid;gap:4px;font-size:14px;color:var(--soft);font-weight:600}.f>*{color:var(--ink);font-weight:400}
+#slide{width:100%;padding:0;accent-color:var(--pin);min-height:32px;border:0;background:none;display:block}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}.chk input{min-height:0;width:20px;height:20px;accent-color:var(--pin)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px)}
+#map{position:relative;background:var(--sea);height:clamp(420px,74vh,820px);overflow:hidden}
+#map svg{width:100%;height:100%;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+#map svg.in{touch-action:none}#map svg.drag{cursor:grabbing}
+.pad{position:absolute;right:10px;top:10px;display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.pad button{padding:0;background:var(--bg);border-color:var(--soft);font-size:20px;line-height:1}
+.stamp{position:absolute;left:12px;top:10px;font:700 clamp(30px,5vw,54px)/1 "Besley Variable",Besley,Georgia,serif;pointer-events:none;text-shadow:0 0 6px var(--halo),0 0 3px var(--halo)}
+.stamp small{display:block;font:600 14px/1.4 "Libre Franklin Variable",system-ui,sans-serif;margin-top:4px;max-width:20em}
+#cap{position:absolute;left:10px;right:10px;bottom:10px;background:var(--bg);border:1.5px solid var(--ink);border-radius:6px;padding:10px 48px 10px 14px;font-size:15px;max-height:42%;overflow:auto;max-width:560px}
+#cap[hidden]{display:none}#cap button{position:absolute;right:4px;top:4px;border:0;padding:0;width:40px;min-height:40px}
+#who{height:clamp(420px,74vh,820px);overflow:auto;border-left:1px solid var(--line);padding:16px max(18px,1.2vw)}
+#who h3{margin:22px 0 4px}#who h3:first-child{margin-top:0}#who h3 span{color:var(--soft);font-weight:400}
+.p{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.42}
+.p b{font-weight:650;font-size:16px}.p i{font-style:normal;color:var(--soft)}.p .w{font-weight:600}
+.p.go{cursor:pointer}.p.on{background:var(--band);margin-inline:-10px;padding-inline:10px}
+.p button{min-height:36px;padding:4px 10px;font-size:14px;margin:6px 6px 0 0;text-align:left}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid var(--pin);margin-right:7px;vertical-align:-1px;flex:none}.dot.r{background:var(--pin)}.dot.q{border-radius:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px;padding:12px 0;align-items:center}.key svg{vertical-align:middle;margin-right:6px}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px 48px;align-items:start}
+.facts ul{margin:0;padding-left:1.1em}.facts li{margin:0 0 8px;max-width:75ch}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px;margin-top:20px}.cols p+p,.cols h3+p{margin-top:8px}
+.lockband{background:var(--w2)}.src{font-size:15px}.src p{max-width:85ch;margin-top:10px}
+.none{color:var(--soft);padding:8px 0}
+svg text{font-family:"Besley Variable",Besley,Georgia,serif;paint-order:stroke;stroke:var(--halo);stroke-linejoin:round;fill:var(--ink);pointer-events:none}
+.cn{text-anchor:middle;font-weight:500;stroke-width:3px;opacity:.82}.pl{font-family:"Libre Franklin Variable",system-ui,sans-serif;font-weight:650;font-size:13px;stroke-width:4px}
+.pin{cursor:pointer}.pin circle,.pin rect{stroke:var(--pin);stroke-width:3;fill:var(--bg)}.pin.r circle,.pin.r rect{fill:var(--pin)}.pin text{text-anchor:middle;font:700 13px "Libre Franklin Variable",system-ui,sans-serif;stroke:none;fill:var(--ink)}.pin.r text{fill:var(--pinink)}.pin.on circle,.pin.on rect{stroke:var(--ink);stroke-width:4}
+.base path{vector-effect:non-scaling-stroke}
+@media(max-width:960px){.stage{grid-template-columns:minmax(0,1fr)}#who{height:auto;border:0;overflow:visible}#map{height:min(68vh,560px)}.cols,.facts,header .in{grid-template-columns:minmax(0,1fr)}.pad{grid-template-columns:repeat(3,40px)}.pad button{min-height:40px}}
+@media(pointer:coarse){#drop{display:none}}
+@media(max-width:480px){.yr button{padding:8px 7px}.ctl{gap:12px 16px}.ctl .f{width:100%}}
+</style></head><body>
+<header class="band"><div class="in">
+<div><h1>New York ancestors, one year at a time</h1><p>Load your family tree, pick a year, and see where your ancestors were living that year, on New York State's counties, waters, canals and railroads as they stood then. New York only, for now.</p></div>
+<div><div class="load"><label class="btn main" for="file">Load a GEDCOM file<input id="file" type="file" accept=".ged,.gedcom,text/plain"></label><button id="forget" hidden>Forget this file</button><span id="drop">or drop one anywhere here</span></div>
+<p class="lock"><b>Your file stays on your device.</b> It is read inside your browser, never uploaded, and gone when you close or reload the page. <a href="#privacy">How to check that yourself</a></p>
+<p id="msg" role="status"></p></div>
+</div></header>
+<main>
+<div class="band" style="padding-block:0"><div class="in">
+<div class="ctl">
+<div class="f"><label for="year">Year</label><div class="yr"><button data-s="-10" aria-label="Back 10 years">−10</button><button data-s="-1" aria-label="Back 1 year">−1</button><input id="year" type="number" inputmode="numeric" min="1683" value="1838"><button data-s="1" aria-label="Forward 1 year">+1</button><button data-s="10" aria-label="Forward 10 years">+10</button></div></div>
+<div class="f"><label>Years with a dated New York record</label><div class="yr"><button id="prevr">Previous</button><button id="nextr">Next</button></div></div>
+<div class="f" style="flex:1 1 260px"><label for="root">Show ancestors of</label><input id="root" list="people" autocomplete="off"><datalist id="people"></datalist></div>
+<div class="f"><label for="set">People</label><select id="set"><option value="anc">Direct ancestors</option><option value="all">Everyone in the file</option></select></div>
+<div class="f" id="linkbox" hidden><label for="links">Adoptive and other links</label><select id="links"><option value="all">Follow every parent link</option><option value="birth">Birth lines only</option><option value="adopt">Adoptive line where there is one</option></select></div>
+</div>
+<input id="slide" type="range" min="1683" value="1838" aria-label="Year">
+</div></div>
+<div class="stage"><div id="map"><svg id="svg" role="group" aria-label="Map of New York State in the chosen year"></svg><div class="stamp"><span id="sy"></span><small id="ss"></small></div>
+<div class="pad" aria-label="Move the map"><button data-m="in" aria-label="Zoom in">+</button><button data-m="up" aria-label="Move up">↑</button><button data-m="out" aria-label="Zoom out">−</button><button data-m="left" aria-label="Move left">←</button><button data-m="home" aria-label="Whole state">⌂</button><button data-m="right" aria-label="Move right">→</button><span></span><button data-m="down" aria-label="Move down">↓</button><span></span></div>
+<div id="cap" hidden></div></div>
+<section id="who" aria-label="People"></section></div>
+<div class="band" style="padding-block:4px 28px"><div class="in"><div class="key">
+<span><span class="dot r"></span>Recorded there that year</span><span><span class="dot"></span>Last recorded there earlier</span><span><span class="dot q"></span>Only the county is known</span>
+<span><svg width="30" height="8"><path d="M0 4H30" stroke="light-dark(#1d6d9e,#6cc4f2)" stroke-width="3"/></svg>Canal</span><span><svg width="30" height="8"><path d="M0 4H30" stroke="var(--ink)" stroke-width="1.6"/><path d="M0 4H30" stroke="var(--ink)" stroke-width="6" stroke-dasharray="1.5 5"/></svg>Railroad</span><span><svg width="30" height="12"><rect x="2" y="2" width="26" height="8" rx="4" fill="none" stroke="var(--sealine)" stroke-width="1.5" stroke-dasharray="3 3"/></svg>Reservoir not built yet</span>
+<label class="chk"><input type="checkbox" id="living">Include people who may be living</label><button id="copy">Copy this year as text</button></div>
+<div class="facts"><h2 id="fh"></h2><ul id="facts"></ul></div></div></div>
+
+<section class="band lockband" id="privacy"><div class="in"><h2>What happens to your file</h2><div class="cols">
+<div><h3>It is not sent anywhere</h3><p>A family tree holds living people's names, birth dates and addresses. This page has no upload, no account, no visitor tracking and no advertising in it. Your browser opens the file and does all the work. The map, the place list and the lettering are already inside the page.</p></div>
+<div><h3>It is not kept</h3><p>Nothing is written to your device: no cookies and no saved copy. Close or reload the page, or press "Forget this file", and it is gone. You will need to load the file again next time. People who may still be living are left off the map and list unless you ask for them.</p></div>
+<div><h3>Do not take our word for it</h3><p>Let the page finish loading, turn off your Wi-Fi or data, and then load your file. Everything still works, because nothing needs to be sent.</p><p>The page also tells your browser to refuse background connections: look for "connect-src 'none'" near the top of the page source. Whoever hosts this page can see that it was visited, as with any website, but not your tree.</p></div>
+</div></div></section>
+
+<section class="band"><div class="in"><h2>How it decides who goes where</h2><div class="cols">
+<div><h3>Living in that year</h3><p>Born in or before the year, and died in or after it. With no birth date, the first dated event stands in. With no death date, a person is shown up to their last dated event, then up to age 90 marked "death not recorded", then dropped.</p><p>Someone with no dates at all cannot be shown.</p></div>
+<div><h3>Where they were</h3><p>A filled mark means an event in your file puts them there in that very year. A hollow mark is the last place on record before it, with the number of years since. They may have moved.</p><p>A place is never carried backward: nobody is shown somewhere before a record puts them there. A child's birth counts as a record for the mother, and as a weaker clue for the father. Burials and probate are ignored.</p></div>
+<div><h3>Reading the place</h3><p>"Ithaca, Tompkins, New York" is matched on town and county together, using either today's county or the one it was in then. "Ithaca, New York" is matched if one town fits. If several fit, you are asked. "Tompkins County, New York" gets a square mark in the county, not a point.</p><p>"New York" alone could be the state or the city, so it is listed, not guessed. Nothing is silently dropped.</p></div>
+</div></div></section>
+
+<section class="band src" style="border-top:1px solid var(--line)"><div class="in"><h2>Limits and sources</h2>
+<p><b>County lines</b> are drawn as they stood on 31 December of the chosen year, from 1683 to today. An event earlier in a year when lines moved may belong to the parent county. Some counties were created on paper before they had a courthouse, so early records can sit with the parent county too. From Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010), <a href="https://publications.newberry.org/ahcb/">publications.newberry.org/ahcb</a>, licensed <a href="https://creativecommons.org/licenses/by-nc-sa/2.5/">CC BY-NC-SA 2.5</a>. The lines here are simplified, and the county layer on this page is shared under that same licence: free to reuse with credit, not for sale.</p>
+<p><b>Town lines are not shown.</b> Towns split and renamed often. A point marks where a place is today, even if it was not yet settled or had another name in the chosen year. Place list: U.S. Geological Survey (GNIS) and U.S. Census Bureau 2024 gazetteer.</p>
+<p><b>Lakes and rivers</b> are the Census Bureau's modern shapes. These reservoirs appear only from the year they were filled or put into service, and are dotted before that: <span id="resl"></span>. Other artificial reservoirs are left off because their dates were not checked. Natural lakes raised later by dams are drawn at today's size.</p>
+<p><b>Canals</b> use opening and closing years, and <b>railroads</b> the year by which each line was running, from Jeremy Atack's Historical Transportation GIS files (Vanderbilt University). Railroad data ends in 1911, so none are drawn after that. Canal routes do not show the 20th-century Barge Canal realignment.</p>
+<p><b>The example tree is invented.</b> Any likeness to a real family is chance. This is an independent page, not connected with the organisations named above.</p></div></section>
+</main>
+<script>/*CORE*/</script>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*APP*/</script>
+</body></html>

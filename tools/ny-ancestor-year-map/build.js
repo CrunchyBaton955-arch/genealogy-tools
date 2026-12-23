@@ -1,0 +1,45 @@
+// Puts the page, code, map data and fonts together into one self-contained HTML file: dist/index.html
+//
+//   node build.js                                        the plain page
+//   node build.js --header top.html --footer foot.html   the same page with a site's own bars, as dist/site.html
+//   node build.js --data work                            use freshly built data instead of data/
+const fs = require('fs'), path = require('path');
+const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
+const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
+const dir = arg('--data') || 'data';
+const D = JSON.parse(read(dir + '/data.json')), born = JSON.parse(read(dir + '/born.json'));
+
+// Canal names: the source file splits some canals into sections with working names.
+const canalName = n => {
+  if (/^Feeder/.test(n)) return 'Chemung Canal';
+  if (/^(Delaware and Hudson|Chenango Extension|Oneida River)/.test(n)) return n.replace(/Extension/, 'Canal').replace(/Hudson$/, 'Hudson Canal').replace('Improvement', '').trim();
+  return n.replace(/ ?\(.*\)/, '').trim();
+};
+D.canals = D.canals.filter(c => !/^(Seneca|Oneida) Lake$/.test(c[2])).map(([open, close, name, d]) => [open, close, canalName(name), d]);
+
+// "created from X and Y", for the facts list. The twelve counties of 1683 have no parent county to name.
+const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bAnd\b/g, 'and');
+D.born = {};
+for (const id in born) {
+  const m = /created from ([^.;]+)/.exec(born[id][1]);
+  if (m && born[id][0] > 16840000) D.born[id] = title(m[1]);
+}
+
+const font = (name, file) => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'node_modules/@fontsource-variable', file)).toString('base64')}) format("woff2");font-weight:100 900;font-display:swap}`;
+const put = (html, mark, text) => { if (!html.includes(mark)) throw Error(mark + ' is missing from page.html'); return html.split(mark).join(text); };
+
+let html = read('src/page.html');
+html = put(html, '/*FONTS*/', font('Besley Variable', 'besley/files/besley-latin-wght-normal.woff2') + '\n' + font('Libre Franklin Variable', 'libre-franklin/files/libre-franklin-latin-wght-normal.woff2'));
+html = put(html, '/*CORE*/', read('src/core.js'));
+html = put(html, '/*DATA*/', JSON.stringify(D).replace(/</g, '\\u003c'));
+html = put(html, '/*APP*/', read('src/app.js'));
+
+fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
+const write = (name, text) => { fs.writeFileSync(path.join(__dirname, 'dist', name), text); console.log(`dist/${name}  ${(text.length / 1e6).toFixed(2)} MB`); };
+write('index.html', html);
+
+const header = arg('--header'), footer = arg('--footer');
+if (header || footer) {
+  const part = f => f ? fs.readFileSync(f, 'utf8').trim() : '';
+  write('site.html', put(put(html, '<body>', '<body>' + part(header)), '</main>\n', '</main>' + part(footer) + '\n'));
+}

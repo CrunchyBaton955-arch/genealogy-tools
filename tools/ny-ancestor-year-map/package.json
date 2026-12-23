@@ -1,0 +1,18 @@
+{
+  "name": "ny-ancestor-year-map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Load a GEDCOM in the browser and see where each ancestor was living in New York State in one year.",
+  "license": "SEE LICENSE IN README.md",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/unit.js",
+    "test:browser": "node test/browser.js",
+    "data": "bash pipeline/fetch.sh && python3 pipeline/build_data.py && python3 pipeline/build_born.py"
+  },
+  "devDependencies": {
+    "@fontsource-variable/besley": "^5.3.1",
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "mapshaper": "^0.8.26"
+  }
+}

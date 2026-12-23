@@ -1,0 +1,32 @@
+# Map data: licence and credits
+
+`data.json` and `born.json` are shared under [Creative Commons Attribution-NonCommercial-ShareAlike 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/). You may reuse and adapt them with credit, not for commercial purposes, and under the same licence.
+
+## Required credit
+
+> Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010), https://publications.newberry.org/ahcb/
+
+**Changes made:** boundaries were projected, simplified, clipped to the modern shoreline and rounded to a 50 metre grid; names were shortened; and each place in the place list was given the county it fell in for every year. `born.json` holds the atlas's own text on how each county was created.
+
+## Why this licence covers both files whole
+
+The county lines, the county each place belonged to, and the creation notes all come from the atlas and are mixed through both files. The parts below that do not come from it are free of this licence at their source, so take them from there if you need them on other terms.
+
+## What the Newberry says today
+
+Its pages disagree. The atlas download, and the [New York page](https://publications.newberry.org/ahcb/pages/New_York.html), carry CC BY-NC-SA 2.5. The newer [downloads page](https://publications.newberry.org/ahcb/downloads/index.html) says the data may be "reused for any lawful purpose, commercial or non-commercial, without licensing or permission fees to the library" and that the "original, out-of-date copyright license" in some files can be ignored. (Both read 23 December 2026.)
+
+This repository keeps the stricter terms for its adapted copy. If you want the boundaries for a commercial project, get them from the Newberry directly and rely on its current terms.
+
+## Other sources
+
+| Part of `data.json` | Source | Terms |
+|---|---|---|
+| Place names (`gaz`) | USGS Geographic Names Information System; U.S. Census Bureau 2024 gazetteer | U.S. government work, public domain |
+| Lakes and reservoirs (`water`) | U.S. Census Bureau TIGER/Line area water, 2024 (Madison County from 2023) | U.S. government work, public domain |
+| State outlines (`land`, `states`) | U.S. Census Bureau, by way of [us-atlas](https://github.com/topojson/us-atlas) 3 | Public domain data; us-atlas is ISC |
+| Canada, Great Lakes, rivers (`land`, `rivers`) | [Natural Earth](https://www.naturalearthdata.com/) 1:10m | Public domain |
+| Canals (`canals`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of Nineteenth Century U.S. Canals" (March 2017) | No licence stated; the [download page](https://my.vanderbilt.edu/jeremyatack/data-downloads/) asks for this citation |
+| Railroads (`rail`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of U.S. Railroads for 1826-1911" (May 2016; revised October 2023) | Same |
+
+None of these organisations or authors endorses this tool.
