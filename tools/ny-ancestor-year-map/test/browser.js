@@ -31,6 +31,20 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await year(1905); assert.equal(await p.textContent('#sy'), '1905');
     await p.click('.pin'); assert.ok(await p.isVisible('#cap'));
 
+    // Choosing a county, by list or on the map, gives that county as it was in the year shown
+    const box = () => p.textContent('#cap'), pick = id => p.selectOption('#pickc', id);
+    await year(1840); await pick('fulton'); assert.match(await box(), /Fulton County in 1840.*18 April 1838, from Montgomery.*Johnstown.*18,049 in the 1840 census/s);
+    await year(1835); assert.match(await box(), /Did not exist yet in 1835/);
+    await year(1780); await pick('montgomery'); assert.match(await box(), /Tryon County in 1780.*Johnstown.*no federal census before 1790.*Tryon County, NYGenWeb/s);
+    await year(1840); assert.match(await box(), /created 12 March 1772.*as Tryon County.*Fonda.*35,818 in the 1840 census/is);
+    for (const y of [1683, 1700, 1776, 1800, 1899, 2026]) { await year(y); for (const id of await p.$$eval('#pickc option', a => a.map(e => e.value).filter(Boolean))) { await pick(id); const t = await box(); assert.ok(!/undefined|NaN|null/.test(t), id + y + t); } }
+    assert.deepEqual(await p.$$eval('#cap a[href^=http]', a => a.filter(e => e.target !== '_blank' || !e.rel.includes('noopener')).length), 0);
+    await year(1838); await p.click('#cap > button'); assert.ok(!(await p.isVisible('#cap')));
+    const spot = await p.evaluate(() => { for (let x = 300; x < 900; x += 15) for (let y = 150; y < 700; y += 15) { const e = document.elementFromPoint(x, y); if (e?.dataset?.c) return [x, y, e.dataset.c]; } });
+    await p.mouse.click(spot[0], spot[1]); assert.match(await box(), / County in 1838/); assert.equal(await p.inputValue('#pickc'), spot[2]);
+    await p.mouse.move(spot[0], spot[1]); await p.click('#cap > button'); await p.mouse.move(spot[0], spot[1]); await p.mouse.down(); await p.mouse.move(spot[0] + 60, spot[1] + 20, { steps: 4 }); await p.mouse.up();
+    assert.ok(!(await p.isVisible('#cap')), 'a drag opened a county'); await p.click('[data-m=home]');
+
     // Every map layer switch changes the map and switches back; only the choices are stored
     const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #labels text, #pins text.pl')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}`).join());
     await year(1838); await p.click('#laybox summary');

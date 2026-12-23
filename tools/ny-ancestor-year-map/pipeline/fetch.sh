@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads every source file the data build needs into downloads/ (about 200 MB, all free, no accounts).
 set -euo pipefail
-cd "$(dirname "$0")/.."; mkdir -p downloads/{nb,ne,gnis,gaz,tiger,atack}; cd downloads
+cd "$(dirname "$0")/.."; mkdir -p downloads/{nb,ne,gnis,gaz,tiger,atack,pop}; cd downloads
 get() { [ -s "$1" ] || { echo "$1"; curl -fsSL --retry 3 -o "$1.part" "$2"; mv "$1.part" "$1"; }; }
 
 # County boundaries by date: Newberry Library
@@ -39,3 +39,12 @@ get atack/canals.zip $v/2017/03/19thC_Canals_March2017.zip
 get atack/rr.zip $v/2024/09/RR1826-1911Modified103123.zip
 unzip -qo atack/canals.zip -d atack/canals
 unzip -qo atack/rr.zip -d atack/rr
+
+# County populations: Census Bureau, and NBER's data file of the same book for 1900 to 1990. Needs pdftotext (Poppler).
+get pop/forstall.pdf https://www2.census.gov/library/publications/decennial/1990/population-of-states-and-counties-us-1790-1990/population-of-states-and-counties-of-the-united-states-1790-1990.pdf
+pdftotext -layout pop/forstall.pdf pop/forstall.txt
+get pop/cencounts.csv https://data.nber.org/census/population/cencounts/cencounts.csv
+cen=https://www2.census.gov/geo/docs/reference
+get pop/cenpop2000.txt $cen/cenpop2000/county/cou_36_ny.txt
+get pop/cenpop2010.txt $cen/cenpop2010/county/CenPop2010_Mean_CO36.txt
+get pop/cenpop2020.txt $cen/cenpop2020/county/CenPop2020_Mean_CO36.txt

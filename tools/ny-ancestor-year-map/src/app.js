@@ -217,7 +217,7 @@ function draw() {
   if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
   res = compute(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
-  $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
+  $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path data-c="${id}" d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
     const y = +e.dataset.y, wet = y <= year; e.classList.toggle('dry', !wet);
     e.setAttribute('fill', wet ? 'var(--sea)' : 'none'); e.setAttribute('stroke', 'var(--sealine)'); e.setAttribute('stroke-width', wet ? .8 : 1.4); e.setAttribute('stroke-dasharray', wet ? 'none' : '3 3');
@@ -230,7 +230,7 @@ function draw() {
   $('ss').textContent = n ? `${n} ${$('set').value === 'all' ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'ancestor' : 'ancestors')} in New York${demo ? ', from an invented example tree' : ''}` : 'Nobody to place in New York this year';
   $('prevr').disabled = !recYears.some(y => y < year); $('nextr').disabled = !recYears.some(y => y > year);
   document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg); });
-  list(); facts(); view();
+  list(); facts(); view(); pickList(); if (county) countyBox();
 }
 function labels() {
   if (!layerOn('cnames')) { $('labels').innerHTML = ''; return; }
@@ -266,10 +266,54 @@ function pins() {
 const openPin = e => { const g = e.target.closest?.('.pin'); if (!g || moved > 5) return; const s = spots[+g.dataset.i]; sel = [...s.keys][0]; cap(s); list(); pins(); };
 $('pins').onclick = openPin; $('pins').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPin(e); } };
 function cap(s) {
+  county = null; $('pickc').value = '';
   const by = new Map(); for (const o of s.o) (by.get(o.key) || by.set(o.key, []).get(o.key)).push(o);
   $('cap').innerHTML = [...by.values()].map(a => `<div><b>${esc(a[0].name)}</b>${a[0].county ? '' : `, ${esc(cty(a[0]))}`}: ${a.slice(0, 40).map(o => `${esc(o.p.n)} <span style="color:var(--soft)">(${esc(basis(o))})</span>`).join('; ')}</div>`).join('') + '<button aria-label="Close">✕</button>';
   $('cap').hidden = false; $('cap').querySelector('button').onclick = () => { $('cap').hidden = true; sel = null; list(); pins(); };
+  outline();
 }
+
+/* ---------- one county ---------- */
+let county = null;
+const closeCounty = () => { county = null; $('pickc').value = ''; $('cap').hidden = true; outline(); };
+const out = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+// Census day moved over the years; lines that changed after it make a count and the map disagree
+const censusDay = y => y * 1e4 + (y < 1830 ? 801 : y < 1910 ? 601 : y === 1910 ? 415 : y === 1920 ? 101 : 401);
+function openCounty(id, focus) { county = id; $('pickc').value = id; sel = null; list(); pins(); countyBox(); outline(); if (focus) $('cap').querySelector('button').focus(); }
+function outline() { $('cty').querySelectorAll('path').forEach(e => e.classList.toggle('on', e.dataset.c === county)); }
+function pickList() {
+  const ids = [...new Set(act.map(i => D.cv[i][0]))].filter(c => !/^nca/.test(c)).map(c => [c, nameIn(c, year)]).sort((a, b) => a[1].localeCompare(b[1]));
+  $('pickc').innerHTML = '<option value="">Click the map, or choose</option>' + ids.map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join(''); $('pickc').value = county || '';
+}
+function countyBox() {
+  const id = county, I = D.info[id] || {}, here = act.some(i => D.cv[i][0] === id), n = nameIn(id, year), num = x => x.toLocaleString('en-US'), h = [];
+  const made = `${day(born[id])} ${String(born[id]).slice(0, 4)}${D.born[id] ? `, from ${esc(D.born[id])}` : ''}`;
+  if (/^nca/.test(id)) h.push(`<h3>Not in any county in ${year}</h3><p>New York claimed this land but had not yet put it in a county. Records, if any, sit with a neighboring county or the colony.</p>`);
+  else if (!here) h.push(`<h3>${esc(n)} County</h3><p>${born[id] > year * 1e4 + 1231 ? `Did not exist yet in ${year}. It was created ${made}.` : `No longer a New York county in ${year}.`}</p>`);
+  else {
+    const first = D.cv.filter(v => v[0] === id).sort((a, b) => a[2] - b[2])[0][1], old = I.old && year < I.old[1];
+    h.push(`<h3>${esc(n)} County in ${year}</h3><p>Created ${made}${first !== n ? `, as ${esc(first)} County` : ''}.${I.note && !I.seats ? ' ' + esc(I.note) : ''}</p>`);
+    if (I.seats) {
+      const now = I.seats.filter(s => s[0] <= year).at(-1);
+      h.push(`<p><b>County seat:</b> ${now ? esc(now[1]) : `not traced for ${year}`}.${I.seats.length > 1 || !now ? ` <span class="q">All years: ${esc(I.seats.map(([y, t]) => `${t}, from ${y}`).join('; '))}.</span>` : ''}${I.note ? ` <span class="q">${esc(I.note)}</span>` : ''}</p>`);
+    }
+    const ys = Object.keys(I.pop || {}).map(Number), a = ys.filter(y => y <= year).at(-1), b = ys.find(y => y > year);
+    if (ys.length) {
+      const moved = a && D.cv.some(v => v[0] === id && v[2] > censusDay(a) && v[2] <= year * 1e4 + 1231);
+      h.push(`<p><b>Population:</b> ${a ? `${num(I.pop[a])} in the ${a} census${a !== year && b ? `, ${num(I.pop[b])} in ${b}` : ''}` : year < 1790 ? `no federal census before 1790${b ? `, when it had ${num(I.pop[b])}` : ''}` : `first counted on its own in ${b}, at ${num(I.pop[b])}`}.${moved ? ` <span class="q">Its lines moved after the ${a} count, so that number covers different ground.</span>` : ''}</p>`);
+    } else h.push('<p><b>Population:</b> not in the federal census as a New York county.</p>');
+    const who = [...new Set(res.map.filter(o => (o.county ? o.key.slice(1) : o.then) === id).map(o => o.p.n))];
+    h.push(`<p><b>In this tree:</b> ${who.length ? `${esc(who.slice(0, 12).join('; '))}${who.length > 12 ? ` and ${who.length - 12} more` : ''}` : `nobody placed here in ${year}`}.</p>`);
+    const web = [...(old ? [out(I.old[2], `${I.old[0]} County, NYGenWeb`)] : []), ...(I.web ? [out(I.web, `${Z.cname.get(id)} County ${/nygenweb|halseybrooks|mcny|nycattar|stevemorse/.test(I.web) ? 'NYGenWeb site' : 'history site, listed by NYGenWeb'}`)] : [])];
+    if (web.length) h.push(`<p><b>Records and local history:</b> ${web.join(' and ')}. <span class="q">Run by volunteers, so coverage varies.</span></p>`);
+    if (ys.length) h.push(`<details><summary>Every census</summary><table>${ys.map(y => `<tr${y === a ? ' class="on"' : ''}><th scope="row">${y}</th><td>${num(I.pop[y])}</td></tr>`).join('')}</table></details>`);
+    h.push(`<p class="q">Sources: ${[...(I.seats ? ['<a href="#credits">county seats</a>'] : []), ...(I.src || []).map(([t, u]) => out(u, t)), ...(ys.length ? ['<a href="#credits">census counts</a>'] : []), '<a href="#credits">county lines</a>'].join(', ')}.</p>`);
+  }
+  $('cap').innerHTML = h.join('') + '<button aria-label="Close">✕</button>'; $('cap').hidden = false;
+  $('cap').querySelector('button').onclick = closeCounty; outline();
+}
+$('cty').onclick = e => { const c = e.target.dataset?.c; if (c && moved <= 5) c === county ? closeCounty() : openCounty(c); };
+$('pickc').onchange = e => { if (e.target.value) { openCounty(e.target.value); $('map').scrollIntoView({ block: 'nearest' }); } else closeCounty(); };
 
 /* ---------- words ---------- */
 const cty = o => o.then && !/^nca/.test(o.then) ? `${nameIn(o.then, year)} County` : 'outside any New York county';
