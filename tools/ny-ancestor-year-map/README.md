@@ -6,9 +6,9 @@ The result is one HTML file of about 1.5 MB. It works offline and can be hosted 
 
 ## Your tree stays with you
 
-The page reads the file inside your browser. It is **never uploaded** and nothing from it is saved: no account, no cookies, no tracking. A Content-Security-Policy line near the top of the page (`connect-src 'none'`) tells the browser to refuse connections, and `test/browser.js` checks that it does. The page remembers only the visitor's own display choices (typeface, size, colors, map layers), in their browser. People who may be living are left off unless you ask for them.
+The page reads the file inside your browser. It is **never uploaded** and nothing from it is saved: no account, no cookies, no tracking. A Content-Security-Policy line near the top of the page (`connect-src 'none'`) tells the browser to refuse connections, and `test/browser.js` checks that it does. The same line lists a fingerprint of each script, so only the page's own code runs. A script added by a web host, such as a visitor counter or bot check, is refused. The page remembers only the visitor's own display choices (typeface, size, colors, map layers), in their browser. People who may be living are left off unless you ask for them.
 
-If you host or change the page, keep that policy line.
+If you host or change the page, keep that policy line. `build.js` works out the fingerprints, so change the source and rebuild rather than editing the built file: one altered character in a script stops the page working. For the same reason, turn off any host setting that rewrites or minifies scripts.
 
 The example family in the page is invented.
 

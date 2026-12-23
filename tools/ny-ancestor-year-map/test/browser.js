@@ -90,10 +90,16 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.equal(await p.evaluate(() => fetch('https://example.com').then(() => 'allowed', () => 'refused')), 'refused');
     assert.deepEqual(net, []); assert.deepEqual(errors, []);
 
+    // A script a web host adds to the page does not run, and the page still works
+    const added = await browser.newPage(), html = fs.readFileSync(page0.slice(7), 'utf8');
+    await added.goto('file://' + file('added.html', html.replace('</body>', '<script>window.pwn=1;document.body.appendChild(document.createElement("iframe"))</script><img src="x:" onerror="window.pwn=2"></body>')));
+    assert.match(await added.textContent('#ss'), /ancestors? in New York/); await added.waitForTimeout(300);
+    assert.deepEqual(await added.evaluate(() => [window.pwn, document.querySelectorAll('iframe').length]), [undefined, 0]);
+
     // No sideways scrolling on a phone
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } }); await phone.goto(page0);
     for (const t of ['time', 'tree', 'map']) { await phone.click('#tab-' + t); assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t + ' scrolls sideways'); }
     if (process.argv.includes('--shots')) await phone.screenshot({ path: path.join(__dirname, '../work/phone.png') });
-    console.log('ok: example tree, 40,000 people offline, hostile names, policy, phone width');
+    console.log('ok: example tree, 40,000 people offline, hostile names, policy, added scripts, phone width');
   } finally { await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

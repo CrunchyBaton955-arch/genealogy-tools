@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src /*SCRIPTS*/; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>NY ancestors by year</title>
 <meta name="claude:search" content="A map tool for family historians. Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. Hand-tinted atlas look, with a list of people, sources and places that could not be mapped. The file is read in the browser and never sent anywhere. Also known as a genealogy year map or historical county ancestor map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -141,7 +141,7 @@ button.rl{border:0;padding:0;min-height:0;margin:0;font-weight:400;font-size:inh
 <section class="band lockband" id="privacy"><div class="in"><h2>What happens to your file</h2><div class="cols">
 <div><h3>It is not sent anywhere</h3><p>A family tree holds living people's names, birth dates and addresses. This page has no upload, no account, no visitor tracking and no advertising in it. Your browser opens the file and does all the work. The map, the place list and the lettering are already inside the page.</p></div>
 <div><h3>It is not kept</h3><p>Nothing from your tree is written to your device: no cookies and no saved copy. If you change the text, colors or map layers, the page keeps those choices, and only those, in this browser. Close or reload the page, or press "Forget this file", and it is gone. You will need to load the file again next time. People who may still be living are left off the map and list unless you ask for them.</p></div>
-<div><h3>Do not take our word for it</h3><p>Let the page finish loading, turn off your Wi-Fi or data, and then load your file. Everything still works, because nothing needs to be sent.</p><p>The page also tells your browser to refuse background connections: look for "connect-src 'none'" near the top of the page source. Whoever hosts this page can see that it was visited, as with any website, but not your tree.</p></div>
+<div><h3>Do not take our word for it</h3><p>Let the page finish loading, turn off your Wi-Fi or data, and then load your file. Everything still works, because nothing needs to be sent.</p><p>The page also tells your browser to refuse background connections: look for "connect-src 'none'" near the top of the page source. The same line lets only the page's own code run, so anything a web host adds is ignored. Whoever hosts this page can see that it was visited, as with any website, but not your tree.</p></div>
 </div></div></section>
 
 <section class="band"><div class="in"><h2>How it decides who goes where</h2><div class="cols">
