@@ -2,15 +2,19 @@
 
 Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. New York only, one year at a time.
 
-The result is one HTML file of about 1 MB. It works offline and can be hosted anywhere.
+The result is one HTML file of about 1.4 MB. It works offline and can be hosted anywhere.
 
 ## Your tree stays with you
 
-The page reads the file inside your browser. It is **never uploaded** and nothing is saved: no account, no cookies, no tracking. A Content-Security-Policy line near the top of the page (`connect-src 'none'`) tells the browser to refuse connections, and `test/browser.js` checks that it does. People who may be living are left off unless you ask for them.
+The page reads the file inside your browser. It is **never uploaded** and nothing from it is saved: no account, no cookies, no tracking. A Content-Security-Policy line near the top of the page (`connect-src 'none'`) tells the browser to refuse connections, and `test/browser.js` checks that it does. The page remembers only the visitor's own display choices (typeface, size, colors, map layers), in their browser. People who may be living are left off unless you ask for them.
 
 If you host or change the page, keep that policy line.
 
 The example family in the page is invented.
+
+## Display choices
+
+"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, county lines, county colors, county names and town names. Highways start off, because they are modern. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
 
 ## Build
 
@@ -35,7 +39,7 @@ To put your own site's bars on the page: `node build.js --header top.html --foot
 
 ## Rebuild the map data
 
-You only need this to change the map itself. It downloads about 150 MB and takes about two minutes. Needs Python 3, `curl` and `unzip`.
+You only need this to change the map itself. It downloads about 200 MB and takes about two minutes. Needs Python 3, `curl` and `unzip`.
 
 ```sh
 npm ci

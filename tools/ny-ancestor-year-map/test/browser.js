@@ -29,12 +29,28 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await year(1905); assert.equal(await p.textContent('#sy'), '1905');
     await p.click('.pin'); assert.ok(await p.isVisible('#cap'));
 
+    // Every map layer switch changes the map and switches back; only the choices are stored
+    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #labels text, #pins text.pl')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}`).join());
+    await year(1838); await p.click('#laybox summary');
+    for (let i = 0; i < 2; i++) await p.click('[data-m=in]'); // unbuilt reservoirs show only when zoomed in
+    for (const id of await p.$$eval('[data-layer]', a => a.map(e => e.dataset.layer))) {
+      const before = await drawn(); await p.click(`[data-layer=${id}]`);
+      if (id !== 'canals') assert.notEqual(await drawn(), before, id + ' switch does nothing');
+      await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
+    }
+    await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
+    await p.click('#readbox summary'); await p.check('input[name=kit-font][value=lexend]'); await p.check('input[name=kit-size][value=l]');
+    await p.reload();
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.dfont + document.documentElement.style.fontSize), 'lexend112.5%');
+    const stored = () => p.evaluate(() => JSON.stringify({ ...localStorage })), choices = await stored();
+    assert.deepEqual(JSON.parse(choices), { 'reader-settings': '{"font":"lexend","size":"l"}', 'ny-year-map-layers': '{"lakes":0}' });
+
     // Loading works with the network off, hostile text stays text, and nothing is stored
     await ctx.setOffline(true);
     await p.setInputFiles('#file', file('big.ged', big.join('\n')));
     await p.waitForFunction(() => /40,000 people read/.test(document.getElementById('msg').textContent));
     assert.equal(await p.evaluate(() => window.pwn), undefined);
-    assert.equal(await p.evaluate(() => document.cookie), '');
+    assert.equal(await p.evaluate(() => document.cookie), ''); assert.equal(await stored(), choices);
     await p.setInputFiles('#file', file('x.ged', 'hello'));
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
     await p.click('#forget'); assert.match(await msg(), /has been forgotten/);

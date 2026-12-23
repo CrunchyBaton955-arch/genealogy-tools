@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads every source file the data build needs into downloads/ (about 150 MB, all free, no accounts).
+# Downloads every source file the data build needs into downloads/ (about 200 MB, all free, no accounts).
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p downloads/{nb,ne,gnis,gaz,tiger,atack}; cd downloads
 get() { [ -s "$1" ] || { echo "$1"; curl -fsSL --retry 3 -o "$1.part" "$2"; mv "$1.part" "$1"; }; }
@@ -15,6 +15,7 @@ get ne/adm1.geojson $ne/ne_10m_admin_1_states_provinces.geojson
 get ne/lakes.geojson $ne/ne_10m_lakes.geojson
 get ne/rivers.geojson $ne/ne_10m_rivers_lake_centerlines.geojson
 get ne/rivers_na.geojson $ne/ne_10m_rivers_north_america.geojson
+get ne/roads.geojson $ne/ne_10m_roads.geojson
 
 # Place names: USGS GNIS and the Census 2024 gazetteer, cut to New York
 get gnis/ny.zip https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_NY_Text.zip

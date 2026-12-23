@@ -7,7 +7,7 @@ This repository holds things under different licences.
 | Code and documentation: everything not listed below | MIT, below |
 | `tools/ny-ancestor-year-map/data/` | [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/): credit, non-commercial, share-alike. See [its notice](tools/ny-ancestor-year-map/data/LICENSE.md) |
 | A built page, such as `dist/index.html`, which has that data inside it | Treat the whole page as CC BY-NC-SA 2.5. The code inside it stays available under MIT from this repository |
-| Fonts placed in a built page (Besley, Libre Franklin) | [SIL Open Font License 1.1](https://openfontlicense.org) |
+| Fonts placed in a built page (Besley, Libre Franklin, Lexend, Atkinson Hyperlegible, OpenDyslexic) | [SIL Open Font License 1.1](https://openfontlicense.org) |
 
 ## MIT License (code)
 

@@ -120,8 +120,25 @@ const born = {}; D.cv.forEach(v => { if (!born[v[0]] || v[2] < born[v[0]]) born[
 const ended = {}; D.cv.forEach(v => { ended[v[0]] = Math.max(ended[v[0]] || 0, v[3]); });
 const nameIn = (id, Y) => { const k = Y * 1e4 + 1231, v = D.cv.find(v => v[0] === id && v[2] <= k && k <= v[3]); return v ? v[1] : Z.cname.get(id); };
 svg.innerHTML = `<g id="base" class="base"><path d="${D.land}" fill="var(--land)" fill-rule="evenodd"/><path d="${D.states}" fill="none" stroke="var(--soft)" stroke-width="1" opacity=".6"/><g id="cty"></g>
-<path d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="light-dark(#1d6d9e,#6cc4f2)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="pins"></g>`;
-$('water').innerHTML = D.water.map(([y, b, s]) => `<path class="wb" data-y="${y}" d="${b}" fill-rule="evenodd"/>` + (s ? `<path class="ws" fill="var(--sea)" d="${s}" fill-rule="evenodd"/>` : '')).join('');
+<path id="riv" d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="var(--canal)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="roads" fill="none" stroke="var(--road)" stroke-linejoin="round"><path d="${D.roads[0]}" stroke-width="2"/><path d="${D.roads[1]}" stroke-width="1.1"/></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="pins"></g>`;
+$('water').innerHTML = D.water.map(([y, b, s], i) => `<path class="wb" data-l="${i === 1 ? 'rivers' : 'lakes'}" data-y="${y}" d="${b}" fill-rule="evenodd"/>` + (s ? `<path class="ws" data-l="${i === 1 ? 'rivers' : 'lakes'}" fill="var(--sea)" d="${s}" fill-rule="evenodd"/>` : '')).join('');
+
+/* ---------- layers and reading settings (kit/display.js) ---------- */
+const line = (c, w, x = '') => `<svg width="26" height="10"><path d="M0 5H26" stroke="${c}" stroke-width="${w}"/>${x}</svg>`, block = (f, x = '') => `<svg width="26" height="14"><rect x="1" y="1" width="24" height="12" rx="3" fill="${f}" stroke="var(--sealine)" ${x}/></svg>`;
+const layerOn = displayKit.layers($('layers'), [
+  ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
+  ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
+  ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Town names', 1],
+], { own: 'ny-year-map', onChange: () => draw() });
+/* How wide the chosen typeface runs, so map labels never overlap. */
+let zs = 1, wide = .56; const ctx = document.createElement('canvas').getContext('2d'), RULER = 'Montgomery Schenectady St. Lawrence';
+const reading = displayKit.reading($('read'), { own: 'ny-year-map', onChange: () => { measure(); if (res.map) view(); } });
+function measure() {
+  zs = reading.scale(); const cs = getComputedStyle(document.documentElement), w = (v, b) => { ctx.font = `${b} 100px ${cs.getPropertyValue(v)}`; return ctx.measureText(RULER).width / RULER.length / 100; };
+  const b = document.documentElement.dataset.dbold; wide = Math.max(w('--body', b ? 800 : 650), w('--head', b ? 750 : 500)) * 1.03;
+}
+for (const i of ['laybox', 'readbox']) $(i).addEventListener('keydown', e => { if (e.key === 'Escape') { $(i).open = false; $(i).querySelector('summary').focus(); } });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#readbox')) $('readbox').open = false; });
 
 /* ---------- view ---------- */
 let W = 800, H = 600, k = 1, tx = 0, ty = 0, k0 = 1;
@@ -136,8 +153,10 @@ function clamp() {
 function zoom(f, x = W / 2, y = H / 2) { const n = Math.max(k0 * .9, Math.min(k0 * 60, k * f)); tx = x - (x - tx) * n / k; ty = y - (y - ty) * n / k; k = n; view(); }
 function view() {
   clamp(); $('base').setAttribute('transform', `translate(${tx} ${ty}) scale(${k})`);
-  const z = k / k0; svg.querySelectorAll('.ws').forEach(e => e.style.display = z > 2.4 ? '' : 'none');
-  svg.querySelectorAll('.dry').forEach(e => e.style.display = z > 1.8 ? '' : 'none');
+  const z = k / k0, show = (e, v) => { e.style.display = v ? '' : 'none'; };
+  svg.querySelectorAll('.ws').forEach(e => show(e, layerOn(e.dataset.l) && z > 2.4));
+  svg.querySelectorAll('.wb').forEach(e => show(e, e.classList.contains('dry') ? layerOn('dry') && z > 1.8 : layerOn(e.dataset.l)));
+  for (const [i, l] of [['riv', 'rivers'], ['canal', 'canals'], ['rail', 'rail'], ['roads', 'roads']]) show($(i), layerOn(l));
   labels(); pins();
 }
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
@@ -190,10 +209,10 @@ function compute() {
 function draw() {
   res = compute(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
-  $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path d="${pathOf(i)}" fill="${nc ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="var(--cty)" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
+  $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
     const y = +e.dataset.y, wet = y <= year; e.classList.toggle('dry', !wet);
-    e.setAttribute('style', ''); e.setAttribute('fill', wet ? 'var(--sea)' : 'none'); e.setAttribute('stroke', 'var(--sealine)'); e.setAttribute('stroke-width', wet ? .8 : 1.4); e.setAttribute('stroke-dasharray', wet ? 'none' : '3 3');
+    e.setAttribute('fill', wet ? 'var(--sea)' : 'none'); e.setAttribute('stroke', 'var(--sealine)'); e.setAttribute('stroke-width', wet ? .8 : 1.4); e.setAttribute('stroke-dasharray', wet ? 'none' : '3 3');
   });
   $('canal').innerHTML = D.canals.filter(c => c[0] <= year && year < c[1]).map(c => `<path d="${c[3]}"/>`).join('');
   const rl = year <= 1911 ? D.rail.filter(r => r[0] <= year).map(r => r[1]).join('') : '';
@@ -202,15 +221,17 @@ function draw() {
   const n = new Set(res.map.map(o => o.p)).size;
   $('ss').textContent = n ? `${n} ${$('set').value === 'all' ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'ancestor' : 'ancestors')} in New York${demo ? ', from an invented example tree' : ''}` : 'Nobody to place in New York this year';
   $('prevr').disabled = !recYears.some(y => y < year); $('nextr').disabled = !recYears.some(y => y > year);
+  document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg); });
   list(); facts(); view();
 }
 function labels() {
+  if (!layerOn('cnames')) { $('labels').innerHTML = ''; return; }
   const o = []; const used = [];
   for (const i of [...act].sort((a, b) => (busy.has(D.cv[b][0]) - busy.has(D.cv[a][0])) || D.cv[b][6] - D.cv[a][6])) {
     const v = D.cv[i]; if (/^nca/.test(v[0])) continue;
     const r = v[6] * k, x = v[4] * k + tx, y = v[5] * k + ty; if (x < -80 || y < -20 || x > W + 80 || y > H + 20) continue;
-    const s = Math.max(11, Math.min(17, r * 2.5 / v[1].length * 1.5)), w = v[1].length * s * .58;
-    if (w > r * 2.9) continue;
+    const s = zs * Math.max(11, Math.min(17, r * 2.5 / v[1].length * 1.5)), w = v[1].length * s * wide;
+    if (w > r * 2.9 * Math.max(1, zs * wide / .56)) continue;
     const b = [x - w / 2, y - s, x + w / 2, y + 4]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) continue; used.push(b);
     o.push(`<text class="cn" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${s.toFixed(1)}">${esc(v[1])}</text>`);
   }
@@ -225,12 +246,12 @@ function pins() {
     if (n) { n.o.push(...q.o); q.keys.forEach(x => n.keys.add(x)); n.more = (n.more || 0) + 1; } else spots.push(q);
   }
   const box = [], out = [];
-  for (const s of spots) { const n = s.o.length, r = n > 1 ? 11 + Math.min(6, n / 4) : 8; s.r = r; box.push([s.x - r, s.y - r, s.x + r, s.y + r]); }
+  for (const s of spots) { const n = s.o.length, r = n > 1 ? (11 + Math.min(6, n / 4)) * zs : 8; s.r = r; box.push([s.x - r, s.y - r, s.x + r, s.y + r]); }
   spots.forEach((s, i) => {
     if (s.x < -30 || s.y < -30 || s.x > W + 30 || s.y > H + 30) return;
-    const n = s.o.length, r = s.r, rec = s.o.some(o => o.rec), on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 7.3;
-    let L = null; for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
-    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
+    const n = s.o.length, r = s.r, rec = s.o.some(o => o.rec), on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
+    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
+    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
   $('pins').innerHTML = out.join('');
 }
@@ -287,8 +308,9 @@ function facts() {
   const chg = [...new Map(res.map.filter(o => !o.county && o.now !== o.then && o.then).map(o => [o.name + o.now, o])).values()]; if (chg.length) f.push(`Look for records under the old county: ${and(chg.slice(0, 8).map(o => `${o.name} was in ${nameIn(o.then, year)}, not ${Z.cname.get(o.now)}`))}.`);
   const early = [...new Set(res.map.filter(o => o.early).map(o => `${o.name} (created ${yr(o.early)})`))]; if (early.length) f.push(`Your tree names a county that did not exist yet: ${and(early)}.`);
   const cn = [...new Set(D.canals.filter(c => c[0] <= year && year < c[1]).map(c => c[2]))]; if (cn.length) f.push(`Canals open: ${and(cn)}.`); else if (year < 1819) f.push('No canals on this map yet. The first sections open in 1819.');
+  if (layerOn('roads')) f.push("Today's highways are drawn for bearings only. They are modern.");
   if (year < 1835) f.push('No railroads in the data until 1835.'); else if (year > 1911) f.push('Railroads are not drawn: the data ends in 1911.');
-  const dry = Object.entries(RES).filter(([y]) => +y > year); if (dry.length) f.push(`Still dry land: ${and(dry.map(([y, n]) => `${n} (${y})`))}. Zoom in to see the dotted outlines.`);
+  const dry = Object.entries(RES).filter(([y]) => +y > year); if (dry.length) f.push(`Still dry land: ${and(dry.map(([y, n]) => `${n} (${y})`))}. ${layerOn('dry') ? 'Zoom in to see the dotted outlines.' : ''}`.trim());
   $('facts').innerHTML = f.map(t => `<li>${esc(t)}</li>`).join('');
 }
 $('copy').onclick = async e => {
@@ -296,7 +318,7 @@ $('copy').onclick = async e => {
   const s = [`New York in ${year}`, '', 'On the map', ...res.map.map(o => st(row(o))), '', 'Could not be placed', ...res.un.map(o => st(row(o))), '', 'Outside New York', ...res.out.map(o => st(row(o))), '', 'Alive, no place on record yet', ...res.silent.map(o => st(row(o)))].join('\n');
   const b = e.currentTarget; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => b.textContent = 'Copy this year as text', 1800);
 };
-const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
-W = $('map').clientWidth; H = $('map').clientHeight; home(); use(demoTree(), true); setYear(1838);
+const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; $('map').style.setProperty('--mh', h + 'px'); fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
+W = $('map').clientWidth; H = $('map').clientHeight; $('map').style.setProperty('--mh', H + 'px'); measure(); home(); use(demoTree(), true); setYear(1838); reading.ready();
 const ro = new ResizeObserver(size); ro.observe($('map'));
 }

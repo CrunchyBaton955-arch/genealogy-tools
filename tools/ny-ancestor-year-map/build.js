@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
+const RELEASED = '23 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
 const dir = arg('--data') || 'data';
 const D = JSON.parse(read(dir + '/data.json')), born = JSON.parse(read(dir + '/born.json'));
 
@@ -25,11 +26,16 @@ for (const id in born) {
   if (m && born[id][0] > 16840000) D.born[id] = title(m[1]);
 }
 
-const font = (name, file) => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'node_modules/@fontsource-variable', file)).toString('base64')}) format("woff2");font-weight:100 900;font-display:swap}`;
+const font = (name, weight, file) => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'node_modules', file)).toString('base64')}) format("woff2");font-weight:${weight};font-display:swap}`;
 const put = (html, mark, text) => { if (!html.includes(mark)) throw Error(mark + ' is missing from page.html'); return html.split(mark).join(text); };
 
 let html = read('src/page.html');
-html = put(html, '/*FONTS*/', font('Besley Variable', 'besley/files/besley-latin-wght-normal.woff2') + '\n' + font('Libre Franklin Variable', 'libre-franklin/files/libre-franklin-latin-wght-normal.woff2'));
+html = put(html, '/*FONTS*/', [
+  ...[['Besley', 'besley'], ['Libre Franklin', 'libre-franklin'], ['Lexend', 'lexend']].map(([n, f]) => font(n + ' Variable', '100 900', `@fontsource-variable/${f}/files/${f}-latin-wght-normal.woff2`)),
+  ...[['Atkinson Hyperlegible', 'atkinson-hyperlegible'], ['OpenDyslexic', 'opendyslexic']].flatMap(([n, f]) => [400, 700].map(w => font(n, w, `@fontsource/${f}/files/${f}-latin-${w}-normal.woff2`))),
+].join('\n'));
+html = put(html, '/*VERSION*/', JSON.parse(read('package.json')).version + ', ' + RELEASED);
+html = put(html, '/*KIT*/', read('../../shared/display-kit/display.js'));
 html = put(html, '/*CORE*/', read('src/core.js'));
 html = put(html, '/*DATA*/', JSON.stringify(D).replace(/</g, '\\u003c'));
 html = put(html, '/*APP*/', read('src/app.js'));
