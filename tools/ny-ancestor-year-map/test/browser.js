@@ -115,7 +115,14 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       await p.fill('#solo', 'Conrad Kessler'); await p.press('#solo', 'Enter'); assert.match(await who(), /Not on this map.*1840.*Baden.*New York/s);
       assert.equal(await p.$$eval('#rail path', a => a.length), 0, 'the all-years map is not drawn as of today');
       await p.click('#who [data-y]'); assert.ok(await p.isVisible('#year')); assert.match(await p.textContent('#sy'), /^18\d\d$/); await p.click('#tab-all'); await p.click('#who [data-solo=none]'); assert.equal(await p.$$eval('#path path', a => a.length), 0);
-      await p.click('#tab-tree'); await p.click('#b-path'); assert.match(await ss(), /^Reuben Lord: 1 place/); await p.click('#who [data-solo=none]'); await p.click('#tab-map'); await year(1838); }
+      await p.click('#tab-tree'); await p.click('#b-path'); assert.match(await ss(), /^Reuben Lord: 1 place/); await p.click('#who [data-solo=none]');
+      // Safari sends no change event on Enter: the key alone must work, once, and leave the box in focus
+      for (const [id, tab, name] of [['root', 'map', 'Silas Whitlock'], ['focus', 'tree', 'Silas Whitlock'], ['solo', 'all', 'Silas Whitlock']]) {
+        await p.click(`#tab-${tab}`); const was = await p.inputValue(`#${id}`);
+        const enter = n => p.$eval(`#${id}`, (b, n) => { b.focus(); b.value = n; b.dispatchEvent(new Event('input')); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); return [b.value, document.activeElement === b]; }, n);
+        const [now, kept] = await enter(name); assert.match(now, /^Silas Whitlock \(/, id); assert.ok(kept); await enter(was); assert.equal(await p.inputValue(`#${id}`), was);
+      }
+      await p.click('#tab-all'); if (await p.$('#who [data-solo=none]')) await p.click('#who [data-solo=none]'); await p.click('#tab-map'); await year(1838); }
 
     await p.click('#readbox summary'); await p.check('input[name=kit-font][value=lexend]'); await p.check('input[name=kit-size][value=l]');
     await p.reload();

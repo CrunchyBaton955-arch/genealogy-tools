@@ -107,11 +107,16 @@ let raf = 0; $('slide').oninput = e => { cancelAnimationFrame(raf); raf = reques
 $('prevr').onclick = () => { const y = recYears.filter(y => y < year).at(-1); if (y) setYear(y); };
 $('nextr').onclick = () => { const y = recYears.find(y => y > year); if (y) setYear(y); };
 const find = s => { const v = s.trim(), k = core.norm(v); return T.P.find(p => tag(p) === v) || (k && T.P.find(p => core.norm(p.n) === k)) || (k && T.P.find(p => core.norm(p.n).includes(k))) || null; };
-$('root').onfocus = $('focus').onfocus = $('solo').onfocus = e => e.target.select();
-$('root').onchange = e => {
-  const p = find(e.target.value);
-  if (p) { root = p; focus = solo = null; $('set').value = 'anc'; sel = null; } regroup(); draw();
+// Safari does not send a change event on Enter, so Enter runs the choice itself. One entry never runs twice.
+const pick = (id, run) => {
+  const b = $(id); let done = null; const go = () => { if (b.value === done) return; run(b.value); done = b.value; };
+  b.onfocus = () => b.select(); b.oninput = () => { done = null; }; b.onchange = go;
+  b.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); };
 };
+pick('root', v => {
+  const p = find(v);
+  if (p) { root = p; focus = solo = null; $('set').value = 'anc'; sel = null; } regroup(); draw();
+});
 for (const i of ['set', 'links', 'living']) $(i).onchange = () => { sel = null; $('cap').hidden = true; if (i === 'living') suggest(); if (i === 'set' && solo) return follow(null); regroup(); draw(); };
 
 /* ---------- map geometry ---------- */
@@ -619,7 +624,7 @@ function frame() { // bring one person's places into view, no closer than eight 
   k = Math.max(k0, Math.min(k0 * 8, (W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0))); if (k > k0) { tx = W / 2 - k * (x0 + x1) / 2; ty = H / 2 - k * (y0 + y1) / 2; }
 }
 function follow(p) { solo = p; sel = null; limit = {}; $('cap').hidden = true; regroup(); draw(); if (p) frame(); else home(); view(); }
-$('solo').onchange = e => { const v = e.target.value.trim(), p = v ? find(v) : null; if (p || !v) follow(p); else { $('solo').value = solo ? tag(solo) : ''; say('No one by that name is in the file.', 1); } };
+pick('solo', s => { const v = s.trim(), p = v ? find(v) : null; if (p || !v) follow(p); else { $('solo').value = solo ? tag(solo) : ''; say('No one by that name is in the file.', 1); } });
 const byPlace = () => { const m = new Map(); for (const o of res.map) (m.get(o.key) || m.set(o.key, []).get(o.key)).push(o); return [...m.values()].sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name)); };
 const inCounty = o => o.county ? '' : `, ${esc(cty(o))}`;
 function listAll() {
@@ -730,7 +735,7 @@ document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
   }, { passive: false });
 }
 $('ti').onclick = e => { const b = e.target.closest('.tc'); if (b) { const p = T.P[+b.dataset.p]; focus = p === root ? null : p; regroup(); tree(); } };
-$('focus').onchange = e => { const p = find(e.target.value); if (p) focus = p === root ? null : p; regroup(); tree(); };
+pick('focus', v => { const p = find(v); if (p) focus = p === root ? null : p; regroup(); tree(); });
 $('gens').onchange = () => tree();
 $('b-all').onclick = () => { focus = null; regroup(); tree(); };
 $('b-path').onclick = () => { solo = focus || root; tab('all'); follow(solo); toView(); };
