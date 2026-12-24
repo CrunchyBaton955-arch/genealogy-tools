@@ -206,6 +206,13 @@ const core = (() => {
       g.all = new Set(g.h.map(q => q[1])); G.push(g);
       const key = norm(n); by.has(key) ? by.get(key).push(g) : by.set(key, [g]);
     });
+    // A place that changed its name is found under the old one too, and is called by the name of the year
+    const was = new Map((D.was || []).map(w => [w[0], w]));
+    for (const [n, c, old] of was.values()) {
+      const g = G.find(g => g.n === n && g.c === c), key = norm(old), same = by.get(key) || [];
+      if (g && !same.some(q => q.k === 'c')) by.set(key, [...same, g]);
+    }
+    const called = (n, y) => { const w = was.get(n); return w && w[3] <= y && y < w[4] ? w[2] : n; };
     const at = (g, y) => { let r = null; for (const [s, c] of g.h) if (s <= y) r = c; return r ?? ''; };
     const look = s => {
       const t = s.replace(/\([^)]*\)/g, ' ').replace(/\b(e\.?d\.?|ward|wards|district|precinct|assembly district)\b.*$/i, ' ').replace(/^(town|village|city|township|hamlet|borough) of /i, '').trim();
@@ -271,7 +278,7 @@ const core = (() => {
       }
       return { k: 'unk', why: 'In New York, but the name is not in the place list', ny: 1 };
     }
-    return { G, at, cname, cid, resolve };
+    return { G, at, called, cname, cid, resolve };
   }
 
   /* ---------- one year ---------- */

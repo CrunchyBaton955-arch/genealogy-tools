@@ -41,4 +41,14 @@ These two hold nothing from the atlas, so its licence does not reach them.
 | Later county seats | Named county by county in `counties.json` (`src`); facts only, in our own words | Facts |
 | County genealogy sites | The [NYGenWeb county list](https://nygenweb.net/county.htm), read 23 December 2026 | Links only |
 
+## `relief.webp`, `relief.json`, `cities.json` and `oldnames.json`
+
+These hold nothing from the atlas either.
+
+| File | Source | Terms |
+|---|---|---|
+| `relief.webp`, `relief.json` | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS. United States 3DEP, GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Canada terrain data contains information licensed under the Open Government Licence - Canada. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration | Free to use with [these credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
+| `cities.json` | U.S. Census Bureau and Erik Steiner, Spatial History Project, Center for Spatial and Textual Analysis, Stanford University, [*United States Historical City Populations, 1790-2010*](https://github.com/cestastanford/historical-us-city-populations) | Its authors state the data is public domain |
+| `oldnames.json` | Named place by place in the file (`src`) | Facts |
+
 None of these organisations or authors endorses this tool.

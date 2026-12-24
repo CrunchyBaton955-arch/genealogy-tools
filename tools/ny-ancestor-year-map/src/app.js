@@ -126,16 +126,18 @@ const active = Y => { const k = Y * 1e4 + 1231, o = []; D.cv.forEach((v, i) => {
 const born = {}; D.cv.forEach(v => { if (!born[v[0]] || v[2] < born[v[0]]) born[v[0]] = v[2]; });
 const ended = {}; D.cv.forEach(v => { ended[v[0]] = Math.max(ended[v[0]] || 0, v[3]); });
 const nameIn = (id, Y) => { const k = Y * 1e4 + 1231, v = D.cv.find(v => v[0] === id && v[2] <= k && k <= v[3]); return v ? v[1] : Z.cname.get(id); };
-svg.innerHTML = `<g id="base" class="base"><path d="${D.land}" fill="var(--land)" fill-rule="evenodd"/><path d="${D.states}" fill="none" stroke="var(--soft)" stroke-width="1" opacity=".6"/><g id="cty"></g>
-<path id="riv" d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="var(--canal)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="roads" fill="none" stroke="var(--road)" stroke-linejoin="round"><path d="${D.roads[0]}" stroke-width="2"/><path d="${D.roads[1]}" stroke-width="1.1"/></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="pins"></g>`;
+svg.innerHTML = `<g id="base" class="base"><path d="${D.land}" fill="var(--land)" fill-rule="evenodd"/><path d="${D.states}" fill="none" stroke="var(--soft)" stroke-width="1" opacity=".6"/><g id="cty"></g><image id="relief" class="relief" x="${D.relief.x}" y="${D.relief.y}" width="${D.relief.w}" height="${D.relief.h}" preserveAspectRatio="none" href="${D.relief.src}"/>
+<path id="riv" d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="var(--canal)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="roads" fill="none" stroke="var(--road)" stroke-linejoin="round"><path d="${D.roads[0]}" stroke-width="2"/><path d="${D.roads[1]}" stroke-width="1.1"/></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="towns"></g><g id="pins"></g>`;
 $('water').innerHTML = D.water.map(([y, b, s], i) => `<path class="wb" data-l="${i === 1 ? 'rivers' : 'lakes'}" data-y="${y}" d="${b}" fill-rule="evenodd"/>` + (s ? `<path class="ws" data-l="${i === 1 ? 'rivers' : 'lakes'}" fill="var(--sea)" d="${s}" fill-rule="evenodd"/>` : '')).join('');
 
 /* ---------- layers and reading settings (shared/display-kit/display.js) ---------- */
 const line = (c, w, x = '') => `<svg width="26" height="10"><path d="M0 5H26" stroke="${c}" stroke-width="${w}"/>${x}</svg>`, block = (f, x = '') => `<svg width="26" height="14"><rect x="1" y="1" width="24" height="12" rx="3" fill="${f}" stroke="var(--sealine)" ${x}/></svg>`;
+const townDot = (r, c = '') => `<svg width="26" height="14"><circle class="td${c}" cx="13" cy="7" r="${r}"/></svg>`;
 const layerOn = displayKit.layers($('layers'), [
   ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
   ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
-  ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Town names', 1],
+  ['relief', 'Hills and valleys', 1, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
+  ['ptree', 'Every place in your file', 1, townDot(3.5, ' t')], ['c3', 'Cities of 25,000 or more', 1, townDot(5)], ['c2', 'Places of 5,000 to 25,000', 1, townDot(3.8)], ['c1', 'Places of 2,500 to 5,000', 0, townDot(2.6)],
 ], { own: 'ny-year-map', onChange: () => draw() });
 /* How wide the chosen typeface runs, so map labels never overlap. */
 let zs = 1, wide = .56; const ctx = document.createElement('canvas').getContext('2d'), RULER = 'Montgomery Schenectady St. Lawrence';
@@ -163,8 +165,8 @@ function view() {
   const z = k / k0, show = (e, v) => { e.style.display = v ? '' : 'none'; };
   svg.querySelectorAll('.ws').forEach(e => show(e, layerOn(e.dataset.l) && z > 2.4));
   svg.querySelectorAll('.wb').forEach(e => show(e, e.classList.contains('dry') ? layerOn('dry') && z > 1.8 : layerOn(e.dataset.l)));
-  for (const [i, l] of [['riv', 'rivers'], ['canal', 'canals'], ['rail', 'rail'], ['roads', 'roads']]) show($(i), layerOn(l));
-  labels(); pins();
+  for (const [i, l] of [['riv', 'rivers'], ['canal', 'canals'], ['rail', 'rail'], ['roads', 'roads'], ['relief', 'relief']]) show($(i), layerOn(l));
+  pins(); towns();
 }
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
   const m = b.dataset.m, s = Math.min(W, H) * .3;
@@ -189,7 +191,7 @@ svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && k <= k0 * 1
 svg.ondblclick = e => { const r = svg.getBoundingClientRect(); zoom(2, e.clientX - r.left, e.clientY - r.top); };
 
 /* ---------- drawing ---------- */
-let act = [], spots = [], busy = new Set();
+let act = [], spots = [], pinBox = [], busy = new Set();
 function compute() {
   const out = { map: [], out: [], un: [], silent: [], living: 0, nodate: 0 }, all = $('set').value === 'all';
   for (const p of people()) {
@@ -201,7 +203,7 @@ function compute() {
     for (const a of w.at) {
       const o = { ...base, ...a, r: a.r };
       if (onMap(a.r)) {
-        if (a.r.k === 'pt') { const g = a.r.g; o.key = 'p' + g.i; o.x = g.x; o.y = g.y; o.name = g.n; o.then = Z.at(g, year); o.now = g.c; }
+        if (a.r.k === 'pt') { const g = a.r.g; o.key = 'p' + g.i; o.x = g.x; o.y = g.y; o.name = Z.called(g.n, year); if (o.name !== g.n) o.nowName = g.n; o.then = Z.at(g, year); o.now = g.c; }
         else {
           const v = D.cv.filter(v => v[0] === a.r.c), t = year * 1e4 + 1231, q = v.find(v => v[2] <= t && t <= v[3]) || (t < v[0][2] ? v.reduce((a, b) => a[2] < b[2] ? a : b) : v.reduce((a, b) => a[3] > b[3] ? a : b));
           o.key = 'c' + a.r.c; o.x = q[4]; o.y = q[5]; o.county = 1; o.name = q[1] + ' County'; if (t < q[2]) o.early = q[2];
@@ -215,7 +217,7 @@ function compute() {
 }
 function draw() {
   if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
-  res = compute(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
+  res = compute(); filePlaces = placesInFile(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
   $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path data-c="${id}" d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
@@ -232,16 +234,18 @@ function draw() {
   document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg); });
   list(); facts(); view(); pickList(); if (county) countyBox();
 }
-function labels() {
+/* County names give way to pins and large cities: each moves up or down inside its county, or is left out. */
+function labels(used) {
   if (!layerOn('cnames')) { $('labels').innerHTML = ''; return; }
-  const o = []; const used = [];
+  const o = [];
   for (const i of [...act].sort((a, b) => (busy.has(D.cv[b][0]) - busy.has(D.cv[a][0])) || D.cv[b][6] - D.cv[a][6])) {
     const v = D.cv[i]; if (/^nca/.test(v[0])) continue;
     const r = v[6] * k, x = v[4] * k + tx, y = v[5] * k + ty; if (x < -80 || y < -20 || x > W + 80 || y > H + 20) continue;
     const s = zs * Math.max(11, Math.min(17, r * 2.5 / v[1].length * 1.5)), w = v[1].length * s * wide;
     if (w > r * 2.9 * Math.max(1, zs * wide / .56)) continue;
-    const b = [x - w / 2, y - s, x + w / 2, y + 4]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) continue; used.push(b);
-    o.push(`<text class="cn" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${s.toFixed(1)}">${esc(v[1])}</text>`);
+    const at = dy => [x - w / 2, y + dy - s, x + w / 2, y + dy + 4], dy = [0, .35, -.35, .7, -.7].map(f => f * r).find(d => { const b = at(d); return !used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]); });
+    if (dy === undefined) continue; used.push(at(dy));
+    o.push(`<text class="cn" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" font-size="${s.toFixed(1)}">${esc(v[1])}</text>`);
   }
   $('labels').innerHTML = o.join('');
 }
@@ -261,14 +265,48 @@ function pins() {
     let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
     out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
-  $('pins').innerHTML = out.join('');
+  $('pins').innerHTML = out.join(''); pinBox = box;
+}
+/* Names of places with no pin this year: those in the file, then large cities, county names and smaller places. Each is drawn only where its name fits, so more appear on zooming in. */
+let filePlaces = [];
+const spot = p => p.x + ',' + p.y;
+function placesInFile() {
+  const m = new Map();
+  for (const p of people()) if (shown(p)) for (const e of [...p.ev, ...p.late]) if (e.pl) { const r = rs(e.pl, e.d?.a ?? p.b?.a ?? 1850); if (r.k === 'pt') m.set(spot(r.g), { n: Z.called(r.g.n, year), x: r.g.x, y: r.g.y, own: 1 }); }
+  return [...m.values()];
+}
+// The buttons over the map, measured again only when the map or the text changes size
+let ctl = [], ctlFor = '';
+function controls() {
+  const now = [W, H, zs, wide].join();
+  if (now !== ctlFor) { const m = svg.getBoundingClientRect(); ctlFor = now; ctl = ['.pad', '#laybox summary'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
+  return ctl;
+}
+function towns() {
+  const last = Math.min(22, Math.floor((year - 1790) / 10)), o = [], taken = [...pinBox, ...controls()];
+  const cities = last < 0 ? [] : D.cities.map(([n, x, y, s]) => ({ n: Z.called(n, year), x, y, c: +s[last] })).filter(p => p.c).sort((a, b) => b.c - a.c), same = (a, b) => a.n === b.n && Math.hypot(a.x - b.x, a.y - b.y) < 160; // within 8 km
+  const pinned = res.map.filter(o => !o.county).map(o => ({ n: o.name, x: o.x, y: o.y })), own = layerOn('ptree') ? filePlaces : [];
+  const free = b => b[0] > 0 && b[2] < W && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
+  const others = cities.filter(p => layerOn('c' + p.c) && !own.some(q => same(p, q))), put = p => {
+    const x = p.x * k + tx, y = p.y * k + ty; if (x < 0 || y < 0 || x > W || y > H || pinned.some(q => same(p, q))) return;
+    const g = p.c || cities.find(q => same(p, q))?.c || 0, r = [3.5, 2.6, 3.8, 5][g], s = [11, 11, 12, 13.5][g] * zs, w = p.n.length * s * wide, d = r + 4, dot = [x - r, y - r, x + r, y + r];
+    if (!free(dot)) return;
+    for (const [lx, ly, a] of [[x + d, y + s * .35, 'start'], [x - d, y + s * .35, 'end'], [x, y - d, 'middle'], [x, y + d + s * .8, 'middle']]) {
+      const l = a === 'start' ? lx : a === 'end' ? lx - w : lx - w / 2, b = [l, ly - s * .85, l + w, ly + s * .25]; if (!free(b)) continue;
+      const t = p.own ? ' t' : ''; taken.push(b, dot);
+      o.push(`<circle class="td${t}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/><text class="tn${t}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="${a}">${esc(p.n)}</text>`); break;
+    }
+  };
+  others.filter(p => p.c === 3).forEach(put); own.forEach(put); labels(taken); others.filter(p => p.c < 3).forEach(put);
+  $('towns').innerHTML = o.join('');
 }
 const openPin = e => { const g = e.target.closest?.('.pin'); if (!g || moved > 5) return; const s = spots[+g.dataset.i]; sel = [...s.keys][0]; cap(s); list(); pins(); };
 $('pins').onclick = openPin; $('pins').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPin(e); } };
+const nowIs = o => o.nowName ? ` (now ${esc(o.nowName)})` : '';
 function cap(s) {
   county = null; $('pickc').value = '';
   const by = new Map(); for (const o of s.o) (by.get(o.key) || by.set(o.key, []).get(o.key)).push(o);
-  $('cap').innerHTML = [...by.values()].map(a => `<div><b>${esc(a[0].name)}</b>${a[0].county ? '' : `, ${esc(cty(a[0]))}`}: ${a.slice(0, 40).map(o => `${esc(o.p.n)} <span style="color:var(--soft)">(${esc(basis(o))})</span>`).join('; ')}</div>`).join('') + '<button aria-label="Close">✕</button>';
+  $('cap').innerHTML = [...by.values()].map(a => `<div><b>${esc(a[0].name)}</b>${a[0].county ? '' : `, ${esc(cty(a[0]))}`}${nowIs(a[0])}: ${a.slice(0, 40).map(o => `${esc(o.p.n)} <span style="color:var(--soft)">(${esc(basis(o))})</span>`).join('; ')}</div>`).join('') + '<button aria-label="Close">✕</button>';
   $('cap').hidden = false; $('cap').querySelector('button').onclick = () => { $('cap').hidden = true; sel = null; list(); pins(); };
   outline();
 }
@@ -323,7 +361,7 @@ const relLink = (p, t) => ` <button class="rl" data-tree="${p.i}" title="Show th
 function row(o) {
   let h = `<b>${esc(o.p.n)}</b>${relLink(o.p, o.rel)}<br>`;
   if (o.r && onMap(o.r)) {
-    h += `<span class="dot${o.rec ? ' r' : ''}${o.county ? ' q' : ''}"></span><span class="w">${esc(o.name)}${o.county ? '' : `, ${esc(cty(o))}`}</span>`;
+    h += `<span class="dot${o.rec ? ' r' : ''}${o.county ? ' q' : ''}"></span><span class="w">${esc(o.name)}${o.county ? '' : `, ${esc(cty(o))}`}${nowIs(o)}</span>`;
     if (!o.county && o.now !== o.then) h += ` <i>(${esc(Z.cname.get(o.now))} County today)</i>`;
     if (o.county && o.early) h += ` <i>(not created until ${String(o.early).slice(0, 4)})</i>`;
     h += `<br>${esc(basis(o)[0].toUpperCase() + basis(o).slice(1))}`; if (o.same) h += `; there again in ${o.same.d.a}`; if (o.guess) h += '. Death not recorded';
@@ -362,13 +400,16 @@ function facts() {
   $('fh').textContent = `New York in ${year}`;
   f.push(`${new Set(real.map(i => D.cv[i][0])).size} counties, against 62 today.${year < 1777 ? ' New York also claimed what is now Vermont.' : ''}`);
   const nw = Object.keys(born).filter(c => yr(born[c]) === year && year > 1683 && D.born[c]); for (const c of nw) f.push(`${nameIn(c, year)} County was created this year, on ${day(born[c])}, from ${D.born[c]}.`);
+  const dry = Object.entries(RES).filter(([y]) => +y > year);
   const mv = D.cv.filter(v => yr(v[2]) === year && v[2] !== born[v[0]] && !/^nca/.test(v[0])).map(v => v[1]); if (mv.length) f.push(`Boundaries also moved this year for ${and([...new Set(mv)])}.`);
   const chg = [...new Map(res.map.filter(o => !o.county && o.now !== o.then && o.then).map(o => [o.name + o.now, o])).values()]; if (chg.length) f.push(`Look for records under the old county: ${and(chg.slice(0, 8).map(o => `${o.name} was in ${nameIn(o.then, year)}, not ${Z.cname.get(o.now)}`))}.`);
   const early = [...new Set(res.map.filter(o => o.early).map(o => `${o.name} (created ${yr(o.early)})`))]; if (early.length) f.push(`Your tree names a county that did not exist yet: ${and(early)}.`);
   const cn = [...new Set(D.canals.filter(c => c[0] <= year && year < c[1]).map(c => c[2]))]; if (cn.length) f.push(`Canals open: ${and(cn)}.`); else if (year < 1819) f.push('No canals on this map yet. The first sections open in 1819.');
   if (layerOn('roads')) f.push("Today's highways are drawn for bearings only. They are modern.");
+  if (year >= 1790 && ['c1', 'c2', 'c3'].some(layerOn)) f.push(`City sizes are from the census of ${Math.min(2010, year - year % 10)}.`);
+  if (layerOn('relief') && dry.length) f.push('Hill shading is of the land today, so a valley that is now a reservoir looks flat.');
   if (year < 1835) f.push('No railroads in the data until 1835.'); else if (year > 1911) f.push('Railroads are not drawn: the data ends in 1911.');
-  const dry = Object.entries(RES).filter(([y]) => +y > year); if (dry.length) f.push(`Still dry land: ${and(dry.map(([y, n]) => `${n} (${y})`))}. ${layerOn('dry') ? 'Zoom in to see the dotted outlines.' : ''}`.trim());
+  if (dry.length) f.push(`Still dry land: ${and(dry.map(([y, n]) => `${n} (${y})`))}. ${layerOn('dry') ? 'Zoom in to see the dotted outlines.' : ''}`.trim());
   $('facts').innerHTML = f.map(t => `<li>${esc(t)}</li>`).join('');
 }
 $('copy').onclick = async e => {

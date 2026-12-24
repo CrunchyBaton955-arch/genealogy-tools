@@ -6,7 +6,7 @@
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
-const RELEASED = '23 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
+const RELEASED = '24 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
 const dir = arg('--data') || 'data';
 const D = JSON.parse(read(dir + '/data.json')), born = JSON.parse(read(dir + '/born.json'));
 
@@ -30,6 +30,14 @@ for (const id in born) {
 const counties = JSON.parse(read(dir + '/counties.json')), population = JSON.parse(read(dir + '/population.json'));
 D.info = {};
 for (const id in counties) D.info[id] = { ...counties[id], pop: population[id] || {} };
+
+// Cities and larger towns, with a size group for each census from 1790
+D.cities = JSON.parse(read(dir + '/cities.json'));
+// Places that changed their name: [name now, county, old name, first year of the old name, first year of the new one]
+D.was = JSON.parse(read(dir + '/oldnames.json')).map(o => [o.now, o.county, o.was, o.from, o.to]);
+
+// Hill shading: one grey picture and where it sits on the map
+D.relief = { ...JSON.parse(read(dir + '/relief.json')), src: 'data:image/webp;base64,' + fs.readFileSync(path.resolve(__dirname, dir, 'relief.webp')).toString('base64') };
 
 const font = (name, weight, file) => `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'node_modules', file)).toString('base64')}) format("woff2");font-weight:${weight};font-display:swap}`;
 const put = (html, mark, text) => { if (!html.includes(mark)) throw Error(mark + ' is missing from page.html'); return html.split(mark).join(text); };

@@ -2,7 +2,7 @@
 
 Load a GEDCOM file, choose one year, and see where each ancestor was living in New York State, drawn on the county lines, lakes, canals and railroads of that year. New York only, one year at a time.
 
-The result is one HTML file of about 1.5 MB. It works offline and can be hosted anywhere.
+The result is one HTML file of about 1.9 MB. It works offline and can be hosted anywhere.
 
 ## Your tree stays with you
 
@@ -26,7 +26,7 @@ Click a county, or pick it from the list, for that county in the chosen year: wh
 
 ## Display choices
 
-"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, county lines, county colors, county names and town names. Highways start off, because they are modern. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
+"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, hill shading, county lines, county colors, county names and the names beside pins. Four more switches name places without a pin: every place in the visitor's file, cities of 25,000 or more, places of 5,000 to 25,000, and places of 2,500 to 5,000. Highways and the smallest group start off. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
 
 ## Build
 
@@ -57,7 +57,9 @@ You only need this to change the map itself. It downloads about 200 MB and takes
 npm ci
 pip install -r pipeline/requirements.txt
 npm run data                   # downloads/, then work/data.json, born.json and population.json
-cp data/counties.json work/     # kept by hand, not built
+cp data/counties.json data/oldnames.json work/     # kept by hand, not built
+python3 pipeline/build_relief.py work               # hill shading
+python3 pipeline/build_cities.py work               # cities and their size at each census
 node build.js --data work      # try the page with the new data
 ```
 
@@ -74,9 +76,11 @@ Below 1.0.0 until the tool is finished. Versions first labelled 1.0.0, 1.1.0, 1.
 - County lines are as of 31 December of the chosen year, from 1683. Town lines are not shown.
 - Lakes have today's shapes. Thirteen reservoirs appear from the year they were filled; others are left off because their dates were not checked.
 - Railroad data ends in 1911, so none are drawn after that.
+- Hill shading is of the land today, with slopes steepened, so a valley that is now a reservoir looks flat.
+- City sizes come from the last census before the chosen year. Many smaller places were not counted separately before 1870. Seven renamed places, listed with sources in `data/oldnames.json`, carry the name of the year; the rest have their names of 2010.
 
 ## Sources and licence
 
-County boundaries: Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010). Other data: USGS, U.S. Census Bureau, Natural Earth, and Jeremy Atack (Vanderbilt University). Full credits: [data/LICENSE.md](data/LICENSE.md).
+County boundaries: Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010). Other data: USGS, U.S. Census Bureau, Terrain Tiles, Stanford University's Spatial History Project, Natural Earth, and Jeremy Atack (Vanderbilt University). Full credits: [data/LICENSE.md](data/LICENSE.md).
 
 The code is MIT. **The data, and any built page containing it, are CC BY-NC-SA 2.5**: credit it, do not sell it or put adverts on it, and share changes on the same terms. See [LICENSE.md](../../LICENSE.md).

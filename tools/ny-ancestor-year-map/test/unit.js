@@ -2,11 +2,13 @@
 // Every name and place here is made up for the test or is a well-known New York place. Never add lines from a real tree.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const core = require('../src/core.js');
-const gaz = core.gazetteer(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/data.json'), 'utf8')));
+const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', f), 'utf8'));
+const gaz = core.gazetteer({ ...read('data.json'), was: read('oldnames.json').map(o => [o.now, o.county, o.was, o.from, o.to]) });
 
 // place, year, expected: "town/county today@county then", "co county", "amb" (asks), "st" (state only), "out", "unk"
 const show = (s, y) => { const r = gaz.resolve(s, y); return r.k === 'pt' ? `${r.g.n}/${r.g.c}@${gaz.at(r.g, y)}` : r.k === 'co' ? 'co ' + r.c : r.k; };
 const places = [
+  ['Sing Sing, Westchester, New York', 1880, 'Ossining/westchester@westchester'], ['West Troy, Albany, New York', 1880, 'Watervliet/albany@albany'], ['Greenbush, Rensselaer, New York', 1880, 'Rensselaer/rensselaer@rensselaer'], ['Greenbush, Schoharie, New York', 1880, 'Greenbush/schoharie@schoharie'], ['Hornellsville, Steuben, New York', 1880, 'Hornellsville/steuben@steuben'],
   ['Ithaca, Tompkins, New York, USA', 1850, 'Ithaca/tompkins@tompkins'],
   ['Lockport, New York', 1850, 'Lockport/niagara@niagara'],
   ['Buffalo, Niagara, New York', 1815, 'Buffalo/erie@niagara'],
@@ -75,4 +77,5 @@ assert.equal(Object.keys(pop).length, 62); assert.deepEqual(Object.keys(info).fi
 for (const [c, i] of Object.entries(info)) { const y = (i.seats || []).map(s => s[0]); assert.deepEqual(y, [...new Set(y)].sort((a, b) => a - b), c); }
 for (const [y, t] of [[1790, 340120], [1850, 3097394], [1890, 6003174 - 5321], [1900, 7268894], [1950, 14830192], [2020, 20201249]]) assert.equal(Object.values(pop).reduce((n, p) => n + (p[y] || 0), 0), t, y); // 1890: reservations counted outside the counties
 
+for (const [n, y, want] of [['Ossining', 1900, 'Sing Sing'], ['Ossining', 1901, 'Ossining'], ['Ossining', 1800, 'Ossining'], ['Johnson City', 1910, 'Lestershire'], ['Albany', 1880, 'Albany']]) assert.equal(gaz.called(n, y), want);
 console.log(`ok: ${places.length} places, ${dates.length} dates, county history, ANSEL, adoptive links`);

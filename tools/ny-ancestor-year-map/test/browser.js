@@ -46,14 +46,19 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.ok(!(await p.isVisible('#cap')), 'a drag opened a county'); await p.click('[data-m=home]');
 
     // Every map layer switch changes the map and switches back; only the choices are stored
-    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #labels text, #pins text.pl')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}`).join());
+    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #base image, #labels text, #pins text.pl, #towns circle')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}${e.getAttribute('class')}`).join());
     await year(1838); await p.click('#laybox summary');
     for (let i = 0; i < 2; i++) await p.click('[data-m=in]'); // unbuilt reservoirs show only when zoomed in
     for (const id of await p.$$eval('[data-layer]', a => a.map(e => e.dataset.layer))) {
       const before = await drawn(); await p.click(`[data-layer=${id}]`);
-      if (id !== 'canals') assert.notEqual(await drawn(), before, id + ' switch does nothing');
+      if (id !== 'canals' && !/^c\d$/.test(id)) assert.notEqual(await drawn(), before, id + ' switch does nothing');
       await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
     }
+    // City names follow the census of the year on the map
+    await p.click('[data-m=home]'); const names = () => p.$$eval('#towns text', a => a.map(e => e.textContent));
+    await year(1900); let n = await names(); for (const c of ['Rochester', 'Syracuse', 'Utica', 'Albany']) assert.ok(n.includes(c), c + ' is missing in 1900');
+    for (const id of ['c3', 'c2', 'c1']) { const before = (await names()).join(); await p.click(`[data-layer=${id}]`); assert.notEqual((await names()).join(), before, id + ' switch does nothing'); await p.click(`[data-layer=${id}]`); }
+    await year(1780); n = await names(); assert.ok(!n.includes('Schenectady'), 'a city is sized before the first census'); await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
 
     // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top
