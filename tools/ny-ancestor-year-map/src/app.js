@@ -183,8 +183,9 @@ document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
   tx += m === 'left' ? s : m === 'right' ? -s : 0; ty += m === 'up' ? s : m === 'down' ? -s : 0; view();
 });
 const ptr = new Map(); let moved = 0;
-svg.onpointerdown = e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; };
+svg.onpointerdown = e => { if (e.button) return; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; };
 svg.onpointermove = e => {
+  if (e.pointerType === 'mouse' && !e.buttons) ptr.delete(e.pointerId); // let go outside the map
   const p = ptr.get(e.pointerId); if (!p) return; const n = [e.clientX, e.clientY];
   if (ptr.size === 1) {
     if (e.pointerType === 'touch' && k <= k0 * 1.05) return;
@@ -196,7 +197,17 @@ svg.onpointermove = e => {
   }
 };
 svg.onpointerup = svg.onpointercancel = e => { ptr.delete(e.pointerId); svg.classList.remove('drag'); };
-svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && k <= k0 * 1.05) return; e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+// The wheel zooms where the pointer is. A scroll of the page that runs onto the map or tree stays a page scroll until it pauses,
+// and once everything is in view, scrolling further out moves the page again, so nobody gets stuck.
+let paging = -1e9; const wheelPx = e => e.deltaY * (e.deltaMode ? 32 : 1), wheelBy = e => Math.exp(-wheelPx(e) * (e.ctrlKey ? .01 : .0022)), sideways = e => e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+addEventListener('wheel', e => { if (!e.target.closest?.('#svg, #tree')) paging = e.timeStamp; }, { passive: true, capture: true });
+const passing = e => { if (e.ctrlKey || e.metaKey || e.timeStamp - paging > 250) return false; paging = e.timeStamp; return true; };
+svg.addEventListener('wheel', e => {
+  const pinch = e.ctrlKey || e.metaKey; if (passing(e) || !pinch && !sideways(e) && e.deltaY > 0 && k <= k0 * 1.001) return;
+  e.preventDefault(); if (sideways(e) && !pinch) { tx -= e.deltaX || e.deltaY; return view(); }
+  const r = svg.getBoundingClientRect(); zoom(wheelBy(e), e.clientX - r.left, e.clientY - r.top); // back out stops at the whole state
+  if (!pinch && k < k0) home(), view();
+}, { passive: false });
 svg.ondblclick = e => { const r = svg.getBoundingClientRect(); zoom(2, e.clientX - r.left, e.clientY - r.top); };
 
 /* ---------- drawing ---------- */
@@ -580,13 +591,37 @@ function tree() {
   for (const i of ['b-map', 'b-time', 'b-all']) $(i).hidden = F === root;
   fitTree(.9, 1);
 }
-function setTs(s, cx, cy) { const t = $('tree'); ts = Math.max(.15, Math.min(1.6, s)); $('ti').style.transform = `scale(${ts})`; $('tw').style.width = tdim[0] * ts + 'px'; $('tw').style.height = tdim[1] * ts + 'px'; t.scrollLeft = cx * ts - t.clientWidth / 2; t.scrollTop = cy * ts - t.clientHeight / 2; }
-function fitTree(lo, hi) { const t = $('tree'); setTs(Math.max(lo, Math.min(hi, t.clientWidth / tdim[0], t.clientHeight / tdim[1])), tdim[2], tdim[3]); }
+// Half a view of room on every side, so any part of the tree can be dragged to the middle: the middle of the view is at scroll / ts
+function setTs(s, cx, cy, dx = 0, dy = 0) { // dx, dy: how far from the middle of the view that point should land
+  const t = $('tree'), w = t.clientWidth, h = t.clientHeight; ts = Math.max(.15, Math.min(1.6, s)); $('ti').style.transform = `translate(${w / 2}px,${h / 2}px) scale(${ts})`;
+  $('tw').style.width = tdim[0] * ts + w + 'px'; $('tw').style.height = tdim[1] * ts + h + 'px'; t.scrollLeft = cx * ts - dx; t.scrollTop = cy * ts - dy;
+}
+const treeFit = () => Math.min(1, $('tree').clientWidth / tdim[0], $('tree').clientHeight / tdim[1]);
+function fitTree(lo, hi) {
+  const t = $('tree'), s = Math.max(lo, Math.min(hi, treeFit())), mid = (c, all, view) => all <= view ? all / 2 : Math.max(view / 2, Math.min(all - view / 2, c));
+  setTs(s, mid(tdim[2], tdim[0], t.clientWidth / s), mid(tdim[3], tdim[1], t.clientHeight / s));
+}
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
-  const m = b.dataset.t, t = $('tree'), cx = (t.scrollLeft + t.clientWidth / 2) / ts, cy = (t.scrollTop + t.clientHeight / 2) / ts, d = .5;
+  const m = b.dataset.t, t = $('tree'), cx = t.scrollLeft / ts, cy = t.scrollTop / ts, d = .5;
   if (m === 'home') return fitTree(.15, 1); if (m === 'in' || m === 'out') return setTs(ts * (m === 'in' ? 1.3 : 1 / 1.3), cx, cy);
   t.scrollBy({ left: m === 'left' ? -d * t.clientWidth : m === 'right' ? d * t.clientWidth : 0, top: m === 'up' ? -d * t.clientHeight : m === 'down' ? d * t.clientHeight : 0, behavior: glide() });
 });
+// Mouse: hold and drag to move, wheel to zoom. A finger scrolls the tree by itself.
+{
+  const t = $('tree'); let at = null, far = 0;
+  t.onpointerdown = e => { far = 0; if (e.pointerType === 'mouse' && !e.button && e.target.closest('#tw')) at = [e.clientX, e.clientY, t.scrollLeft, t.scrollTop]; };
+  t.onpointermove = e => {
+    if (!at) return; if (!e.buttons) { at = null; return; } const x = e.clientX - at[0], y = e.clientY - at[1]; far = Math.max(far, Math.hypot(x, y)); if (far < 6) return;
+    if (!t.hasPointerCapture(e.pointerId)) { t.setPointerCapture(e.pointerId); t.classList.add('drag'); } t.scrollLeft = at[2] - x; t.scrollTop = at[3] - y;
+  };
+  t.onpointerup = t.onpointercancel = () => { at = null; t.classList.remove('drag'); setTimeout(() => { far = 0; }); };
+  t.addEventListener('click', e => { if (far >= 6) { e.stopPropagation(); e.preventDefault(); } }, true); // the end of a drag is not a choice
+  t.addEventListener('wheel', e => {
+    const pinch = e.ctrlKey || e.metaKey; if (passing(e) || sideways(e) && !pinch) return; e.preventDefault();
+    const min = Math.max(.15, Math.min(ts, treeFit())), s = Math.max(min, ts * wheelBy(e)); if (!pinch && e.deltaY > 0 && s >= ts) return scrollBy(0, wheelPx(e));
+    const r = t.getBoundingClientRect(), dx = e.clientX - r.left - t.clientWidth / 2, dy = e.clientY - r.top - t.clientHeight / 2; setTs(s, (t.scrollLeft + dx) / ts, (t.scrollTop + dy) / ts, dx, dy);
+  }, { passive: false });
+}
 $('ti').onclick = e => { const b = e.target.closest('.tc'); if (b) { const p = T.P[+b.dataset.p]; focus = p === root ? null : p; regroup(); tree(); } };
 $('focus').onchange = e => { const p = find(e.target.value); if (p) focus = p === root ? null : p; regroup(); tree(); };
 $('gens').onchange = () => tree();
@@ -595,4 +630,5 @@ for (const [b, v] of [['b-map', 'map'], ['b-time', 'time']]) $(b).onclick = () =
 const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; $('map').style.setProperty('--mh', h + 'px'); fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
 W = $('map').clientWidth; H = $('map').clientHeight; $('map').style.setProperty('--mh', H + 'px'); measure(); home(); use(demoTree(), true); reading.ready();
 const ro = new ResizeObserver(size); ro.observe($('map'));
+new ResizeObserver(() => { const t = $('tree'); if (tdim && t.clientWidth) setTs(ts, t.scrollLeft / ts, t.scrollTop / ts); }).observe($('tree'));
 }

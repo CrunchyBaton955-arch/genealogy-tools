@@ -54,6 +54,11 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       if (!/^(canals|seats|c\d)$/.test(id)) assert.notEqual(await drawn(), before, id + ' switch does nothing');
       await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
     }
+    // The wheel zooms the map from the full view, and back out lets the page scroll again
+    { await p.click('[data-m=home]'); const scale = () => p.$eval('#base', e => +e.getAttribute('transform').match(/scale\((.*)\)/)[1]), z0 = await scale(), m = await p.$eval('#svg', e => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 3, r.top + r.height / 2]; });
+      await p.waitForTimeout(300); await p.mouse.move(...m); await p.mouse.wheel(0, -200); await p.waitForTimeout(100); assert.ok(await scale() > z0 * 1.3, 'the wheel does not zoom the map');
+      for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, 200); await p.waitForTimeout(60); } assert.ok(Math.abs(await scale() / z0 - 1) < .001, 'the wheel does not stop at the whole state');
+      const y = await p.evaluate(() => scrollY); await p.mouse.wheel(0, 200); await p.waitForTimeout(200); assert.ok(await p.evaluate(() => scrollY) > y, 'the map traps the page scroll'); await p.evaluate(() => scrollTo(0, 0)); }
     // City names follow the census of the year on the map
     await p.click('[data-m=home]'); const names = () => p.$$eval('#towns text', a => a.map(e => e.textContent));
     await year(1900); let n = await names(); for (const c of ['Rochester', 'Syracuse', 'Utica', 'Albany']) assert.ok(n.includes(c), c + ' is missing in 1900');
@@ -77,6 +82,14 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.match(await p.textContent('#trel'), /Reuben Lord is the 3rd great-grandfather of Eleanor Whitlock/);
     const tops = await p.$$eval('.tc', a => Object.fromEntries(a.map(e => [e.title, parseFloat(e.style.top)])));
     assert.ok(tops['Reuben Lord'] < tops['Phebe Lord'] && tops['Phebe Lord'] < tops['Eleanor Whitlock']); assert.ok(!('Frank Teller' in tops));
+    // Tree by mouse: dragging moves it and picks nobody, the wheel zooms where the pointer is, a plain click still picks
+    { const at = () => p.$eval('.tc[title="Phebe Lord"]', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }), said = await p.textContent('#trel');
+      await p.$eval('#tree', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-t=home]'); const a = await at();
+      await p.mouse.move(a[0], a[1]); await p.mouse.down(); await p.mouse.move(a[0] + 80, a[1] + 40, { steps: 5 }); await p.mouse.up(); const b = await at();
+      assert.ok(Math.abs(b[0] - a[0] - 80) < 2 && Math.abs(b[1] - a[1] - 40) < 2, 'the tree does not follow the mouse'); assert.equal(await p.textContent('#trel'), said, 'a drag picked someone');
+      await p.waitForTimeout(300); await p.mouse.wheel(0, -100); await p.waitForFunction(w => document.querySelector('.tc[title="Phebe Lord"]').getBoundingClientRect().width > w + 1, b[2], { timeout: 5000 }); const c = await at();
+      assert.ok(Math.abs(c[0] - b[0]) < 3 && Math.abs(c[1] - b[1]) < 3, 'the wheel does not zoom where the pointer is');
+      await p.mouse.click(c[0], c[1]); assert.match(await p.textContent('#trel'), /Phebe Lord is the/); await p.click('#b-all'); await p.click('#tab-time'); await p.click('#y1776 [data-tree]'); }
     await p.click('#b-map'); assert.match(await p.textContent('#set option:checked'), /Branch of Reuben Lord/); assert.ok(!(await p.textContent('#who')).includes('Teller'));
     await p.selectOption('#set', 'anc');
 
