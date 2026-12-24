@@ -16,6 +16,10 @@ This page is a guide. The licenses it links to are the actual terms.
 
 Required Notice: Copyright (c) 2026 CrunchyBaton955-arch (https://github.com/CrunchyBaton955-arch/genealogy-tools)
 
+## Professional genealogists
+
+As an extra permission beyond the license, professional genealogists may use these tools, as they are, in paid research for clients. This does not allow selling the tools or a changed version of them. It covers the code only: the map data was shared for noncommercial use, so check with its sources before putting a picture that shows it in a paid report.
+
 ## Please say hello
 
 This is a request, not a condition of the license. If you use a tool in research, teaching, a society or a library, or put a copy online, [I would like to hear about it](https://github.com/CrunchyBaton955-arch/genealogy-tools/issues/new?template=using-it.yml).

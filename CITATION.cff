@@ -3,7 +3,9 @@ message: If you use this in published work, please cite it, and credit the map s
 title: NY ancestors by year
 type: software
 authors:
-  - alias: CrunchyBaton955-arch
+  - family-names: DeGaro
+    given-names: Scott
+    alias: CrunchyBaton955-arch
 version: 0.5.5
 date-released: 2026-12-24
 repository-code: https://github.com/CrunchyBaton955-arch/genealogy-tools
