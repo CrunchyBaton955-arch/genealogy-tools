@@ -33,6 +33,10 @@ const places = [
   ['Ithaca', 1850, 'unk'],
   ['Columbus, Franklin, Ohio', 1850, 'out'],
   ['Baden, Germany', 1850, 'out'],
+  // An address or building sits in the city of that name; an unknown village only gets its county
+  ['123 Broadway, New York, New York', 1880, 'New York/newyork@newyork'], ['St. Patrick Church, Brooklyn, New York', 1880, 'Brooklyn/kings@kings'], ['Ward 4, Albany, New York', 1880, 'Albany/albany@albany'],
+  ['123 Main St, Albany, New York', 1880, 'Albany/albany@albany'], ['Nowhereville, Albany, New York', 1880, 'co albany'], ['12 Main St, Oneida, New York', 1880, 'amb'],
+  ['Willemstad, Curacao', 1700, 'out'], ['Boston, ma', 1880, 'out'], ['Portland, Me.', 1880, 'out'],
 ];
 for (const [s, y, want] of places) assert.equal(show(s, y), want, `${s} in ${y}`);
 
@@ -41,6 +45,7 @@ const dates = [
   ['ABT 1850', 1850, 1850, 0, 0, 0, 0], ['BET 1850 AND 1855', 1850, 1855, 0, 0, 0, 0], ['FROM 1850 TO 1855', 1850, 1855, 0, 1, 0, 0],
   ['12 FEB 1731/32', 1732, 1732, 1, 0, 0, 0], ['BEF 1900', 1900, 1900, 0, 0, 1, 0], ['AFT 1920', 1920, 1920, 0, 0, 0, 1],
   ['@#DJULIAN@ 3 MAR 1700', 1700, 1700, 1, 0, 0, 0], ['1850-1855', 1850, 1855, 0, 0, 0, 0], ['12/03/1850', 1850, 1850, 1, 0, 0, 0],
+  ['1850/1855', 1850, 1855, 0, 0, 0, 0], ['1699/1700', 1700, 1700, 1, 0, 0, 0], ['1850/51', 1850, 1851, 0, 0, 0, 0],
 ];
 for (const [s, ...want] of dates) { const d = core.date(s); assert.deepEqual([d.a, d.b, +d.ex, +d.per, +d.bef, +d.aft], want, s); }
 
@@ -68,6 +73,25 @@ const kinTree = core.parse(['0 HEAD', '1 CHAR UTF-8', ...Array.from({ length: 16
 const P = i => kinTree.byId.get('P' + i), kin = (a, b) => core.kin(P(a), P(b), 'all')?.l ?? null;
 for (const [a, b, want] of [[11, 1, 'great-grandfather'], [7, 8, 'sister'], [7, 13, 'half brother'], [7, 5, 'uncle'], [11, 5, 'great-uncle'], [5, 7, 'nephew'], [7, 9, '1st cousin'], [11, 9, '1st cousin once removed'], [11, 15, '2nd cousin'], [1, 11, 'great-grandson'], [3, 7, 'son'], [11, 16, null], [11, 11, 'starting person']]) assert.equal(kin(a, b), want, `${b} to ${a}`);
 assert.equal(P(1).ev.length, 0); assert.deepEqual(P(1).late.map(e => [e.l, e.d.a]), [['buried', 1901]]);
+
+// One person: events as [tag, date, place], then who may be living, which records are kept, and where the map puts them
+const one = (...ev) => core.parse(['0 HEAD', '1 CHAR UTF-8', '0 @I1@ INDI', '1 NAME Test /Sample/', ...ev.flatMap(([t, d, pl]) => [`1 ${t}`, `2 DATE ${d}`, ...(pl ? [`2 PLAC ${pl}`] : [])]), '0 TRLR'].join('\n')).P[0];
+const IT = 'Ithaca, Tompkins, New York', LO = 'Lockport, Niagara, New York', OH = 'Columbus, Franklin, Ohio', life = (...ev) => one(['BIRT', 1820], ...ev, ['DEAT', 1880]);
+assert.equal(one(['RESI', 'AFT 1900']).living, true); assert.equal(one(['CENS', 1910], ['CENS', 1940]).living, false); assert.equal(one(['CENS', core.NOW - 50]).living, true);
+assert.equal(one(['BIRT', 1850], ['CENS', 1910], ['DEAT', 'AFT 1900']).ev.length, 3); assert.equal(one(['BIRT', 1850], ['CENS', 1910], ['DEAT', 1900]).ev.length, 2);
+for (const [p, y, want] of [
+  [one(['BIRT', 'BEF 1850'], ['CENS', 1840, IT], ['DEAT', 1890]), 1845, IT],
+  [life(['RESI', 'FROM 1840 TO 1860', IT], ['CENS', 1850, LO]), 1865, IT], // the longer stay ended later
+  [life(['RESI', 'AFT 1850', IT]), 1850, ''], [life(['RESI', 'AFT 1850', IT]), 1851, IT], [life(['RESI', 'FROM 1850', IT]), 1850, IT],
+  [life(['RESI', 'JAN 1850', IT], ['RESI', 'DEC 1850', OH]), 1855, OH], [life(['RESI', 1850, IT], ['RESI', 1850, OH]), 1855, IT],
+]) assert.equal(core.where(p, y, gaz.resolve).at.map(a => a.e.pl).join('|'), want, `${p.ev.map(e => e.d.raw)} in ${y}`);
+// A long value split at a space, and a tag with no name
+const split = core.parse('0 HEAD\n0 @I1@ INDI\n1 BIRT\n2 DATE 1850\n2 PLAC Town of\n3 CONC  Kingston, Ulster, New York\n1 _\n2 DATE 1851\n0 TRLR').P[0];
+assert.equal(split.ev[0].pl, 'Town of Kingston, Ulster, New York'); assert.equal(split.ev[1].l, 'record');
+
+// Every reservoir the page names by year is in the map data
+const named = /RES = (\{[^}]*\})/.exec(fs.readFileSync(path.join(__dirname, '../src/app.js'), 'utf8'))[1].match(/\d{4}/g).map(Number);
+assert.deepEqual([...new Set(read('data.json').water.map(w => w[0]))].filter(Boolean), named);
 
 assert.throws(() => core.parse('hello'), /does not look like a GEDCOM/);
 

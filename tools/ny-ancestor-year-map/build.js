@@ -14,6 +14,7 @@ const D = JSON.parse(read(dir + '/data.json')), born = JSON.parse(read(dir + '/b
 const canalName = n => {
   if (/^Feeder/.test(n)) return 'Chemung Canal';
   if (/^(Delaware and Hudson|Chenango Extension|Oneida River)/.test(n)) return n.replace(/Extension/, 'Canal').replace(/Hudson$/, 'Hudson Canal').replace('Improvement', '').trim();
+  if (/^Black River/.test(n)) return 'Black River Canal';
   return n.replace(/ ?\(.*\)/, '').trim();
 };
 D.canals = D.canals.filter(c => !/^(Seneca|Oneida) Lake$/.test(c[2])).map(([open, close, name, d]) => [open, close, canalName(name), d]);

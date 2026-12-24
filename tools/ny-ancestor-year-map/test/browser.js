@@ -95,6 +95,18 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
     await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
 
+    // A person who may be living is named nowhere until the visitor asks; both parents show whatever their sex; forgetting leaves nothing
+    const indi = (i, n, fam, ...ev) => [`0 @K${i}@ INDI`, `1 NAME ${n} /Quagga/`, ...(fam ? [`1 FAMC @${fam}@`] : []), ...ev.flatMap(([t, d, pl]) => [`1 ${t}`, `2 DATE ${d}`, ...(pl ? [`2 PLAC ${pl}`] : [])])];
+    await p.setInputFiles('#file', file('small.ged', ['0 HEAD', ...indi(1, 'Hidden', 'F1', ['BIRT', 1990, 'Ithaca, Tompkins, New York']), ...indi(2, 'Ma', 'F2', ['BIRT', 'BEF 1850', 'Quaggaville, New York'], ['DEAT', 1890]), ...indi(3, 'Sam', 0, ['BIRT', 1820], ['DEAT', 1890]), ...indi(4, 'Sid', 0, ['BIRT', 1820], ['DEAT', 1890]), ...indi(5, 'Pa'), ...indi(6, 'Mum'),
+      '0 @F1@ FAM', '1 HUSB @K5@', '1 WIFE @K6@', '1 CHIL @K1@', '0 @F2@ FAM', '1 HUSB @K3@', '1 WIFE @K4@', '1 CHIL @K2@', '0 TRLR'].join('\n')));
+    await p.waitForFunction(() => /^6 people read/.test(document.getElementById('msg').textContent));
+    const seen = re => p.evaluate(s => { const re = RegExp(s); return re.test(document.body.innerHTML) || [...document.querySelectorAll('input')].some(e => re.test(e.value)); }, re);
+    assert.equal(await seen('Hidden Quagga'), false); await p.check('#living'); assert.match(await p.inputValue('#root'), /^Hidden Quagga/); await p.uncheck('#living'); assert.equal(await p.inputValue('#root'), 'Living person · K1');
+    const who = async (id, n) => { await p.fill(id, n); await p.press(id, 'Enter'); };
+    await who('#root', 'Ma Quagga'); await p.click('#tab-time'); await p.click('#tab-tree'); await who('#focus', 'Sam Quagga');
+    assert.match(await p.textContent('#ti'), /Sid Quagga/); assert.match(await p.textContent('#ti'), /before 1850 to 1890/);
+    await p.click('#tab-map'); await p.click('#forget'); assert.equal(await seen('Quagga'), false);
+
     // The page's own policy refuses connections even when the network is on
     await ctx.setOffline(false);
     assert.equal(await p.evaluate(() => fetch('https://example.com').then(() => 'allowed', () => 'refused')), 'refused');

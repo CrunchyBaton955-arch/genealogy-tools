@@ -9,8 +9,8 @@ get nb/NY_AtlasHCB.zip https://publications.newberry.org/ahcb/downloads/gis/NY_A
 unzip -qo nb/NY_AtlasHCB.zip -d nb
 
 # Land, lakes and rivers: us-atlas (Census) and Natural Earth
-get ne/us.json https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json
-ne=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson
+get ne/us.json https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json
+ne=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson
 get ne/adm1.geojson $ne/ne_10m_admin_1_states_provinces.geojson
 get ne/lakes.geojson $ne/ne_10m_lakes.geojson
 get ne/rivers.geojson $ne/ne_10m_rivers_lake_centerlines.geojson
