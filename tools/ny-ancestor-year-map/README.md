@@ -76,7 +76,7 @@ Below 1.0.0 until the tool is finished. Versions first labelled 1.0.0, 1.1.0, 1.
 
 - County lines are as of 31 December of the chosen year, from 1683. Town lines are not shown.
 - Lakes have today's shapes. Fourteen reservoirs appear from the year they were filled; others are left off because their dates were not checked.
-- Railroad data ends in 1911, so none are drawn after that.
+- Railroads appear in their opening year to 1845, then mostly in the year of the first source map that shows them (maps two to eight years apart). None are drawn after 1911, where the data ends. Simplifying can shift a line by up to about 400 feet.
 - Hill shading is of the land today, with slopes steepened, so a valley that is now a reservoir looks flat.
 - City sizes come from the last census before the chosen year. Many smaller places were not counted separately before 1870. Seven renamed places, listed with sources in `data/oldnames.json`, carry the name of the year; the rest have their names of 2010.
 

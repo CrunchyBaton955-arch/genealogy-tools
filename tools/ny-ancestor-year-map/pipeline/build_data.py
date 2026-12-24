@@ -204,7 +204,8 @@ s=shapefile.Reader(D+'atack/rr/RR1826-1911Modified103123.shp',encoding='latin1')
 for i in range(len(s)):
     d=s.record(i)
     if d['STATENAM'] not in('New York',):continue
-    RR[d['InOpBy']].append(transform(PA,shape(s.shape(i).__geo_interface__)))
+    # ExactDate is the opening year, given for every line to 1845. InOpBy is the year of the first map that shows a line.
+    RR[d['ExactDate'] or d['InOpBy']].append(transform(PA,shape(s.shape(i).__geo_interface__)))
 out['rail']=[[y,lpath(g,90)] for y,g in sorted(RR.items())];print('rail',[ (y,len(p)) for y,p in out['rail']])
 b=ny.bounds;out['bbox']=[round(c/U) for c in b]
 json.dump(out,open(OUT,'w'),separators=(',',':'),ensure_ascii=False)
