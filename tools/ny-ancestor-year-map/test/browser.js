@@ -101,6 +101,19 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await p.click('#b-map'); assert.match(await p.textContent('#set option:checked'), /Branch of Reuben Lord/); assert.ok(!(await p.textContent('#who')).includes('Teller'));
     await p.selectOption('#set', 'anc');
 
+    // All years: everyone's places at once, one side of the family, and one person's moves in order
+    { await year(1838); const who = () => p.textContent('#who'), ss = () => p.textContent('#ss');
+      await p.click('#tab-all'); assert.equal(await p.textContent('#sy'), 'All years'); assert.match(await ss(), /^\d+ people in \d+ places, 1762 to 2009, from an invented/); assert.ok(!(await p.isVisible('#year')));
+      const all = await who(); assert.ok(/Teller/.test(all) && /Whitlock/.test(all)); assert.match(all, /Kingston, Ulster County/);
+      await p.selectOption('#set', 'pat'); let t = await who(); assert.ok(/Whitlock/.test(t) && !/Teller/.test(t), "father's side"); await p.selectOption('#set', 'mat'); t = await who(); assert.ok(/Teller/.test(t) && !/Whitlock/.test(t), "mother's side"); await p.selectOption('#set', 'anc');
+      await p.fill('#solo', 'Silas Whitlock'); await p.press('#solo', 'Enter'); assert.match(await ss(), /^Silas Whitlock: 2 places, 1838 to 1911/); t = await who();
+      assert.match(t, /1\. *Cazenovia, Madison County.*Born.*2\. *Lockport, Niagara County.*1862.*Died/s); assert.equal(await p.$$eval('#path .mv', a => a.length), 1); assert.equal(await p.$$eval('#path .gap', a => a.length), 0);
+      assert.deepEqual(await p.$$eval('#pins .pin text', a => a.map(e => e.textContent).sort()), ['1', '2']); await p.click('.pin'); assert.match(await box(), /Silas Whitlock \(\d{4}/);
+      await p.fill('#solo', 'Conrad Kessler'); await p.press('#solo', 'Enter'); assert.match(await who(), /Not on this map.*1840.*Baden.*New York/s);
+      assert.equal(await p.$$eval('#rail path', a => a.length), 0, 'the all-years map is not drawn as of today');
+      await p.click('#who [data-y]'); assert.ok(await p.isVisible('#year')); assert.match(await p.textContent('#sy'), /^18\d\d$/); await p.click('#tab-all'); await p.click('#who [data-solo=none]'); assert.equal(await p.$$eval('#path path', a => a.length), 0);
+      await p.click('#tab-tree'); await p.click('#b-path'); assert.match(await ss(), /^Reuben Lord: 1 place/); await p.click('#who [data-solo=none]'); await p.click('#tab-map'); await year(1838); }
+
     await p.click('#readbox summary'); await p.check('input[name=kit-font][value=lexend]'); await p.check('input[name=kit-size][value=l]');
     await p.reload();
     assert.equal(await p.evaluate(() => document.documentElement.dataset.dfont + document.documentElement.style.fontSize), 'lexend112.5%');
