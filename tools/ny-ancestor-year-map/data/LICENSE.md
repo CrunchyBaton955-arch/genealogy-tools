@@ -26,7 +26,7 @@ This repository keeps the stricter terms for its adapted copy. If you want the b
 | Lakes and reservoirs (`water`) | U.S. Census Bureau TIGER/Line area water, 2024 (Madison County from 2023) | U.S. government work, public domain |
 | State outlines (`land`, `states`) | U.S. Census Bureau, by way of [us-atlas](https://github.com/topojson/us-atlas) 3 | Public domain data; us-atlas is ISC |
 | Canada, Great Lakes, rivers, today's highways (`land`, `rivers`, `roads`) | [Natural Earth](https://www.naturalearthdata.com/) 1:10m | Public domain |
-| Canals (`canals`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of Nineteenth Century U.S. Canals" (March 2017) | Used with Professor Atack's permission (23 December 2026) for this free, non-commercial tool; ask him about other uses. The [download page](https://my.vanderbilt.edu/jeremyatack/data-downloads/) asks for this citation |
+| Canals (`canals`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of Nineteenth Century U.S. Canals" (March 2017) | Used with Professor Atack's permission (23 December 2026) for this free, non-commercial tool. The metadata in his files says the data "may be freely used by anyone provided that their source is properly noted and acknowledged". The [download page](https://my.vanderbilt.edu/jeremyatack/data-downloads/) asks for this citation |
 | Railroads (`rail`) | Jeremy Atack, "Historical Geographic Information Systems (GIS) database of U.S. Railroads for 1826-1911" (May 2016; revised October 2023) | Same |
 
 ## `population.json` and `counties.json`

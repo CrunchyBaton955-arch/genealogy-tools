@@ -473,7 +473,9 @@ function facts() {
   if (layerOn('roads')) f.push("Today's highways are drawn for bearings only. They are modern.");
   if (year >= 1790 && ['c0', 'c1', 'c2', 'c3'].some(layerOn)) f.push(`City sizes are from the census of ${Math.min(2010, year - year % 10)}${year > 1854 && year < 1870 ? ', with villages from a gazetteer of 1860' : ''}.`);
   if (layerOn('relief') && dry.length) f.push('Hill shading is of the land today, so a valley that is now a reservoir looks flat.');
-  if (year < 1835) f.push('No railroads in the data until 1835.'); else if (year > 1911) f.push('Railroads are not drawn: the data ends in 1911.');
+  const maps = [1845, 1850, 1852, 1854, 1856, 1858, 1861, 1863, 1868, 1872, 1877, 1881, 1889, 1893, 1898, 1903, 1911], next = maps.find(y => y > year);
+  if (year < 1831) f.push('No railroads yet. The first on this map opened in 1831.'); else if (year > 1911) f.push('Railroads are not drawn: the data ends in 1911.');
+  else if (year > 1845 && !maps.includes(year)) f.push(`Railroads are as of ${maps.findLast(y => y < year)}. Most lines built since then appear from ${next}, the next year mapped.`);
   if (dry.length) f.push(`Still dry land: ${and(dry.map(([y, n]) => `${n} (${y})`))}. ${layerOn('dry') ? 'Zoom in to see the dotted outlines.' : ''}`.trim());
   $('facts').innerHTML = f.map(t => `<li>${esc(t)}</li>`).join('');
 }

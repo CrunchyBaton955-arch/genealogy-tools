@@ -74,6 +74,9 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
 
+    // Railroads start in the year the first one opened, and the page says which map a later year stands on
+    { const rail = () => p.$$eval('#rail path', a => a.length), says = () => p.textContent('#facts'); await year(1830); assert.equal(await rail(), 0); assert.match(await says(), /opened in 1831/);
+      await year(1831); assert.ok(await rail() > 0); await year(1875); assert.match(await says(), /Railroads are as of 1872.*appear from 1877/); await year(1877); assert.ok(!/Railroads are/.test(await says())); await year(1912); assert.equal(await rail(), 0); await year(1838); }
     // Seats go by the name of the year, and none is lost for being written another way in the place list
     for (const [y, has, not] of [[1800, 'near Mineola (Queens)', 'Mineola (Nassau)'], [1860, 'Watkins (Schuyler)', 'Watkins Glen'], [1860, 'Richmondtown (Richmond)', 'Richmond (Richmond)'], [1920, 'Hudson Falls (Washington)', 'Sandy Hill'], [2020, 'Watkins Glen (Schuyler)', 'Watkins (']]) {
       await year(y); const t = (await p.textContent('#plb')).split('County seats')[1] || ''; assert.ok(t.includes(has) && !t.includes(not), `${has} in ${y}`); }
