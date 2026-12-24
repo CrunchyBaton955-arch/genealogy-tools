@@ -10,7 +10,7 @@ This page is a guide. The licenses it links to are the actual terms.
 |---|---|
 | Code and documentation: everything not listed below | [PolyForm Noncommercial 1.0.0](LICENSE-CODE.md). It covers personal, study and hobby use, and use by schools, libraries that are public or charitable, charities and government bodies |
 | `tools/ny-ancestor-year-map/data/` | Mostly [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/): credit, noncommercial, share alike. [Its notice](tools/ny-ancestor-year-map/data/LICENSE.md) goes file by file |
-| Canal and railroad lines inside that data | Used here with Professor Jeremy Atack's permission. That permission is for this tool, so ask him before using the lines in another project |
+| Canal and railroad lines inside that data | By Professor Jeremy Atack, used here with his permission. The notes in his files say the data "may be freely used by anyone" who credits the source, so reuse the lines with his citation, given in the data terms |
 | Fonts placed in a built page (Besley, Libre Franklin, Lexend, Atkinson Hyperlegible, OpenDyslexic) | [SIL Open Font License 1.1](https://openfontlicense.org) |
 | A built page, such as `dist/index.html` | Holds all of the above, each part on its own terms. In short: share it free, whole and with its credits, and do not sell it or put advertising on it |
 
@@ -18,7 +18,7 @@ Required Notice: Copyright (c) 2026 CrunchyBaton955-arch (https://github.com/Cru
 
 ## Professional genealogists
 
-As an extra permission beyond the license, professional genealogists may use these tools, as they are, in paid research for clients. This does not allow selling the tools or a changed version of them. It covers the code only: the map data was shared for noncommercial use, so check with its sources before putting a picture that shows it in a paid report.
+As an extra permission beyond the license, professional genealogists may use these tools, as they are, in paid research for clients. This does not allow selling the tools or a changed version of them. It covers the code only: the county lines were shared for noncommercial use, so check with the Newberry Library before putting a picture that shows them in a paid report.
 
 ## Please say hello
 
