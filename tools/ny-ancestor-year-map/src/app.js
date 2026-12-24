@@ -75,7 +75,7 @@ function regroup() {
   $('setb').hidden = $('setb').disabled = !b; $('setb').textContent = b ? `Branch of ${nameOf(focus)}` : 'Branch'; if (!b && $('set').value === 'branch') $('set').value = 'anc';
   $('root').value = tag(root); $('focus').value = tag(focus || root);
   const s = new Set(); for (const p of people()) if (shown(p)) for (const e of p.ev) if (e.pl && e.d.ex && onMap(rs(e.pl, e.d.a))) s.add(e.d.a);
-  recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b);
+  recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b); fileSpots = placesInFile();
 }
 function busiest() {
   let b = 0, by = 1850;
@@ -92,7 +92,7 @@ async function load(f) {
   } catch (e) { say(e.message || 'That file could not be read.', 1); }
 }
 $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
-$('forget').onclick = () => { year = 1838; use(demoTree(), true); home(); say('Your file has been forgotten. This is the invented example again.'); };
+$('forget').onclick = () => { year = 1838; home(); use(demoTree(), true); say('Your file has been forgotten. This is the invented example again.'); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer?.files[0]); });
 
@@ -144,8 +144,8 @@ const swatch = kind => `<svg width="26" height="20" aria-hidden="true">${mark(ki
 const layerOn = displayKit.layers($('layers'), [
   ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
   ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
-  ['relief', 'Hills and valleys', 1, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
-  ['ptree', 'Every place in your file', 1, swatch('own')], ['seats', 'County seats', 1, swatch('seat')], ...[3, 2, 1, 0].map(c => ['c' + c, SIZES[c], +(c > 1), swatch('c' + c)]),
+  ['relief', 'Hills and valleys', 0, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
+  ['ptree', 'Every place in your file', 1, swatch('own')], ['seats', 'County seats', 1, swatch('seat')], ...[3, 2, 1, 0].map(c => ['c' + c, SIZES[c], 1, swatch('c' + c)]),
 ], { own: 'ny-year-map', onChange: () => draw() });
 document.querySelectorAll('[data-mark]').forEach(e => { e.insertAdjacentHTML('afterbegin', swatch(e.dataset.mark)); });
 /* How wide the chosen typeface runs, so map labels never overlap. */
@@ -183,8 +183,9 @@ document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
   tx += m === 'left' ? s : m === 'right' ? -s : 0; ty += m === 'up' ? s : m === 'down' ? -s : 0; view();
 });
 const ptr = new Map(); let moved = 0;
-svg.onpointerdown = e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; };
+svg.onpointerdown = e => { if (e.button) return; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; };
 svg.onpointermove = e => {
+  if (e.pointerType === 'mouse' && !e.buttons) ptr.delete(e.pointerId); // let go outside the map
   const p = ptr.get(e.pointerId); if (!p) return; const n = [e.clientX, e.clientY];
   if (ptr.size === 1) {
     if (e.pointerType === 'touch' && k <= k0 * 1.05) return;
@@ -196,7 +197,17 @@ svg.onpointermove = e => {
   }
 };
 svg.onpointerup = svg.onpointercancel = e => { ptr.delete(e.pointerId); svg.classList.remove('drag'); };
-svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && k <= k0 * 1.05) return; e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+// The wheel zooms where the pointer is. A scroll of the page that runs onto the map or tree stays a page scroll until it pauses,
+// and once everything is in view, scrolling further out moves the page again, so nobody gets stuck.
+let paging = -1e9; const wheelPx = e => e.deltaY * (e.deltaMode ? 32 : 1), wheelBy = e => Math.exp(-wheelPx(e) * (e.ctrlKey ? .01 : .0022)), sideways = e => e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+addEventListener('wheel', e => { if (!e.target.closest?.('#svg, #tree')) paging = e.timeStamp; }, { passive: true, capture: true });
+const passing = e => { if (e.ctrlKey || e.metaKey || e.timeStamp - paging > 250) return false; paging = e.timeStamp; return true; };
+svg.addEventListener('wheel', e => {
+  const pinch = e.ctrlKey || e.metaKey; if (passing(e) || !pinch && !sideways(e) && e.deltaY > 0 && k <= k0 * 1.001) return;
+  e.preventDefault(); if (sideways(e) && !pinch) { tx -= e.deltaX || e.deltaY; return view(); }
+  const r = svg.getBoundingClientRect(); zoom(wheelBy(e), e.clientX - r.left, e.clientY - r.top); // back out stops at the whole state
+  if (!pinch && k < k0) home(), view();
+}, { passive: false });
 svg.ondblclick = e => { const r = svg.getBoundingClientRect(); zoom(2, e.clientX - r.left, e.clientY - r.top); };
 
 /* ---------- drawing ---------- */
@@ -226,7 +237,7 @@ function compute() {
 }
 function draw() {
   if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
-  res = compute(); filePlaces = placesInFile(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
+  res = compute(); filePlaces = fileSpots.map(g => ({ n: Z.called(g.n, year), x: g.x, y: g.y, own: 1 })); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
   $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path data-c="${id}" d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
@@ -271,41 +282,42 @@ function pins() {
   spots.forEach((s, i) => {
     if (s.x < -30 || s.y < -30 || s.x > W + 30 || s.y > H + 30) return;
     const n = s.o.length, r = s.r, rec = s.o.some(o => o.rec), on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
-    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
+    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
     out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
   $('pins').innerHTML = out.join(''); pinBox = box;
 }
 /* Names of places with no pin this year: those in the file, then large cities, county names and smaller places. Each is drawn only where its name fits, so more appear on zooming in. */
-let filePlaces = [];
+let filePlaces = [], fileSpots = [];
 const spot = p => p.x + ',' + p.y;
 function placesInFile() {
   const m = new Map();
-  for (const p of people()) if (shown(p)) for (const e of [...p.ev, ...p.late]) if (e.pl) { const r = rs(e.pl, e.d?.a ?? p.b?.a ?? 1850); if (r.k === 'pt') m.set(spot(r.g), { n: Z.called(r.g.n, year), x: r.g.x, y: r.g.y, own: 1 }); }
+  for (const p of people()) if (shown(p)) for (const e of [...p.ev, ...p.late]) if (e.pl) { const r = rs(e.pl, e.d?.a ?? p.b?.a ?? 1850); if (r.k === 'pt') m.set(spot(r.g), r.g); }
   return [...m.values()];
 }
 // The buttons over the map, measured again only when the map or the text changes size
 let ctl = [], ctlFor = '';
 function controls() {
   const now = [W, H, zs, wide].join();
-  if (now !== ctlFor) { const m = svg.getBoundingClientRect(); ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
+  if (now !== ctlFor) { const m = svg.getBoundingClientRect(); if (!m.width) return ctl; /* another tab is open */ ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
   return ctl;
 }
 const near = (a, b) => { const d = Math.hypot(a.x - b.x, a.y - b.y); return d < 20 || a.n === b.n && d < 160; }; // under 1 km apart, or one name within 8 km
 /* Places by size in the chosen year. The census leaves most villages out before 1870, so a gazetteer of 1860 fills in from 1855. */
+// Kept in the order of the data file, largest first, so where names collide the bigger place wins
 function sized() {
   const last = Math.min(22, Math.floor((year - 1790) / 10)); if (last < 0) return [];
-  return D.cities.map(([n, x, y, s, g]) => ({ n: Z.called(n, year), x, y, c: +s[last] || (year > 1854 && year < 1870 ? g : undefined) })).filter(p => p.c !== undefined).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n));
+  return D.cities.map(([n, x, y, s, g]) => ({ n: Z.called(n, year), x, y, c: +s[last] || (year > 1854 && year < 1870 ? g : undefined) })).filter(p => p.c !== undefined).sort((a, b) => b.c - a.c);
 }
 function seatsNow() {
   const on = new Set(act.map(i => D.cv[i][0])), o = [];
-  for (const [id, from, to, n, x, y] of D.seats) if (from <= year && year < to && on.has(id)) { const q = o.find(p => p.n === n && near(p, { n, x, y })); if (q) q.of.push(id); else o.push({ n, x, y, of: [id] }); }
+  for (const [id, from, to, name, x, y] of D.seats) if (from <= year && year < to && on.has(id)) { const n = Z.called(name, year), q = o.find(p => p.n === n && near(p, { n, x, y })); if (q) q.of.push(id); else o.push({ n, x, y, of: [id] }); }
   return o;
 }
 function towns() {
   const o = [], taken = [...pinBox, ...controls()], cities = sized(), seats = seatsNow();
   const pinned = res.map.filter(o => !o.county).map(o => ({ n: o.name, x: o.x, y: o.y })), own = layerOn('ptree') ? filePlaces : [];
-  const free = b => b[0] > 0 && b[2] < W && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
+  const free = b => b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
   const showSeats = layerOn('seats'), isSeat = p => showSeats && seats.some(q => near(p, q));
   const others = cities.filter(p => layerOn('c' + p.c) && !own.some(q => near(p, q)));
   const onlySeats = showSeats ? seats.filter(p => !own.some(q => near(p, q)) && !others.some(q => near(p, q))) : [];
@@ -321,7 +333,8 @@ function towns() {
       o.push(mark(kind, x, y) + (star ? mark('seat', x + side * (r + 8.5), y) : '') + `<text class="tn${p.own ? ' t' : ''}" x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="${a}">${esc(p.n)}</text>`); break;
     }
   };
-  others.filter(p => p.c === 3).forEach(put); own.forEach(put); [...others.filter(p => p.c < 3 && isSeat(p)), ...onlySeats].forEach(put); labels(taken); others.filter(p => p.c < 3 && !isSeat(p)).forEach(put);
+  // Cities first, largest to smallest, whether or not the file names them; then the rest of the file's places
+  const big = cities.filter(p => p.c === 3 && layerOn('c3')).map(p => own.find(q => near(p, q)) || p); new Set([...big, ...own]).forEach(put); [...others.filter(p => p.c < 3 && isSeat(p)), ...onlySeats].forEach(put); labels(taken); others.filter(p => p.c < 3 && !isSeat(p)).forEach(put);
   $('towns').innerHTML = o.join('');
   // How many places each switch holds this year, so a switch that adds nothing says why
   for (const [id, n] of [['c0', 0], ['c1', 1], ['c2', 2], ['c3', 3]].map(([id, c]) => [id, cities.filter(p => p.c === c).length]).concat([['seats', seats.length]])) {
@@ -334,7 +347,7 @@ const glide = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'au
 function placeList() {
   const cities = sized(), seats = seatsNow(), row = (h, a) => a.length ? `<h3>${h}</h3><p>${a.map(esc).join(', ')}</p>` : '';
   $('plh').textContent = `Cities, villages and county seats in ${year}`;
-  $('plb').innerHTML = [3, 2, 1, 0].map(c => row(SIZES[c], cities.filter(p => p.c === c).map(p => p.n))).join('') + row('County seats', seats.map(p => `${p.n} (${p.of.map(c => nameIn(c, year)).join(', ')})`).sort()) +
+  $('plb').innerHTML = [3, 2, 1, 0].map(c => row(SIZES[c], cities.filter(p => p.c === c).map(p => p.n).sort((a, b) => a.localeCompare(b)))).join('') + row('County seats', seats.map(p => `${p.n} (${p.of.map(c => nameIn(c, year)).join(', ')})`).sort()) +
     `<p class="none">${year < 1790 ? 'There are no sizes before the first census, in 1790.' : year < 1855 ? 'The census counted few villages separately before 1870, so a place missing here may still have been a real village or town.' : year < 1870 ? 'Most village sizes for 1855 to 1869 are from a gazetteer of 1860. A place missing here may only lack a count.' : 'Places under 2,500 people are not listed after 1869.'}</p>`;
 }
 const openPin = e => { const g = e.target.closest?.('.pin'); if (!g || moved > 5) return; const s = spots[+g.dataset.i]; sel = [...s.keys][0]; cap(s); list(); pins(); };
@@ -428,7 +441,7 @@ $('who').onclick = e => {
   const b = e.target.closest('button'), r = e.target.closest('.go');
   if (b?.dataset.more) { limit[b.dataset.more] = (limit[b.dataset.more] || 150) + 150; return list(); }
   if (choose(b)) return;
-  if (r) { const k1 = r.dataset.k, t = $('who').scrollTop; at = [...$('who').querySelectorAll('.go')].indexOf(r); sel = sel === k1 ? null : k1; list(); $('who').scrollTop = t; if (b) $('who').querySelectorAll('.go')[at].querySelector('.w').focus({ preventScroll: true }); if (sel) { const o = res.map.find(o => o.key === sel), x = o.x * k + tx, y = o.y * k + ty; if (x < 40 || y < 40 || x > W - 40 || y > H - 40) { tx += W / 2 - x; ty += H / 2 - y; } view(); const s = spots.find(s => s.keys.has(sel)); if (s) cap(s); } else { $('cap').hidden = true; pins(); } }
+  if (r) { const k1 = r.dataset.k, t = $('who').scrollTop, at = [...$('who').querySelectorAll('.go')].indexOf(r); sel = sel === k1 ? null : k1; list(); $('who').scrollTop = t; if (b) $('who').querySelectorAll('.go')[at].querySelector('.w').focus({ preventScroll: true }); if (sel) { const o = res.map.find(o => o.key === sel), x = o.x * k + tx, y = o.y * k + ty; if (x < 40 || y < 40 || x > W - 40 || y > H - 40) { tx += W / 2 - x; ty += H / 2 - y; } view(); const s = spots.find(s => s.keys.has(sel)); if (s) cap(s); } else { $('cap').hidden = true; pins(); } }
 };
 const day = n => `${n % 100} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.floor(n / 100) % 100 - 1]}`;
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
@@ -492,7 +505,8 @@ function place(o) {
   const { r, e, y } = o, Y = y && Math.min(y, Y1);
   if (r.k === 'pt') {
     const now = Z.cname.get(r.g.c) + ' County', id = Y >= Y0 ? Z.at(r.g, Y) : '', then = id && !/^nca/.test(id) ? nameIn(id, Y) + ' County' : '';
-    return `<span class="w">${esc(r.g.n)}, ${esc(then || now)}</span>${then && id !== r.g.c ? ` <i>(${esc(now)} today)</i>` : !then && y ? ' <i>(county today)</i>' : ''}`;
+    const n = y ? Z.called(r.g.n, y) : r.g.n;
+    return `<span class="w">${esc(n)}, ${esc(then || now)}</span>${n !== r.g.n ? ` <i>(now ${esc(r.g.n)})</i>` : ''}${then && id !== r.g.c ? ` <i>(${esc(now)} today)</i>` : !then && y ? ' <i>(county today)</i>' : ''}`;
   }
   if (r.k === 'co') return `<span class="w">${esc(Z.cname.get(r.c))} County</span> <i>town not known</i>`;
   return `<span class="w">"${esc(e.pl)}"</span> <i>${esc(r.why || '')}</i>`;
@@ -578,13 +592,37 @@ function tree() {
   for (const i of ['b-map', 'b-time', 'b-all']) $(i).hidden = F === root;
   fitTree(.9, 1);
 }
-function setTs(s, cx, cy) { const t = $('tree'); ts = Math.max(.15, Math.min(1.6, s)); $('ti').style.transform = `scale(${ts})`; $('tw').style.width = tdim[0] * ts + 'px'; $('tw').style.height = tdim[1] * ts + 'px'; t.scrollLeft = cx * ts - t.clientWidth / 2; t.scrollTop = cy * ts - t.clientHeight / 2; }
-function fitTree(lo, hi) { const t = $('tree'); setTs(Math.max(lo, Math.min(hi, t.clientWidth / tdim[0], t.clientHeight / tdim[1])), tdim[2], tdim[3]); }
+// Half a view of room on every side, so any part of the tree can be dragged to the middle: the middle of the view is at scroll / ts
+function setTs(s, cx, cy, dx = 0, dy = 0) { // dx, dy: how far from the middle of the view that point should land
+  const t = $('tree'), w = t.clientWidth, h = t.clientHeight; ts = Math.max(.15, Math.min(1.6, s)); $('ti').style.transform = `translate(${w / 2}px,${h / 2}px) scale(${ts})`;
+  $('tw').style.width = tdim[0] * ts + w + 'px'; $('tw').style.height = tdim[1] * ts + h + 'px'; t.scrollLeft = cx * ts - dx; t.scrollTop = cy * ts - dy;
+}
+const treeFit = () => Math.min(1, $('tree').clientWidth / tdim[0], $('tree').clientHeight / tdim[1]);
+function fitTree(lo, hi) {
+  const t = $('tree'), s = Math.max(lo, Math.min(hi, treeFit())), mid = (c, all, view) => all <= view ? all / 2 : Math.max(view / 2, Math.min(all - view / 2, c));
+  setTs(s, mid(tdim[2], tdim[0], t.clientWidth / s), mid(tdim[3], tdim[1], t.clientHeight / s));
+}
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
-  const m = b.dataset.t, t = $('tree'), cx = (t.scrollLeft + t.clientWidth / 2) / ts, cy = (t.scrollTop + t.clientHeight / 2) / ts, d = .5;
+  const m = b.dataset.t, t = $('tree'), cx = t.scrollLeft / ts, cy = t.scrollTop / ts, d = .5;
   if (m === 'home') return fitTree(.15, 1); if (m === 'in' || m === 'out') return setTs(ts * (m === 'in' ? 1.3 : 1 / 1.3), cx, cy);
   t.scrollBy({ left: m === 'left' ? -d * t.clientWidth : m === 'right' ? d * t.clientWidth : 0, top: m === 'up' ? -d * t.clientHeight : m === 'down' ? d * t.clientHeight : 0, behavior: glide() });
 });
+// Mouse: hold and drag to move, wheel to zoom. A finger scrolls the tree by itself.
+{
+  const t = $('tree'); let at = null, far = 0;
+  t.onpointerdown = e => { far = 0; if (e.pointerType === 'mouse' && !e.button && e.target.closest('#tw')) at = [e.clientX, e.clientY, t.scrollLeft, t.scrollTop]; };
+  t.onpointermove = e => {
+    if (!at) return; if (!e.buttons) { at = null; return; } const x = e.clientX - at[0], y = e.clientY - at[1]; far = Math.max(far, Math.hypot(x, y)); if (far < 6) return;
+    if (!t.hasPointerCapture(e.pointerId)) { t.setPointerCapture(e.pointerId); t.classList.add('drag'); } t.scrollLeft = at[2] - x; t.scrollTop = at[3] - y;
+  };
+  t.onpointerup = t.onpointercancel = () => { at = null; t.classList.remove('drag'); setTimeout(() => { far = 0; }); };
+  t.addEventListener('click', e => { if (far >= 6) { e.stopPropagation(); e.preventDefault(); } }, true); // the end of a drag is not a choice
+  t.addEventListener('wheel', e => {
+    const pinch = e.ctrlKey || e.metaKey; if (passing(e) || sideways(e) && !pinch) return; e.preventDefault();
+    const min = Math.max(.15, Math.min(ts, treeFit())), s = Math.max(min, ts * wheelBy(e)); if (!pinch && e.deltaY > 0 && s >= ts) return scrollBy(0, wheelPx(e));
+    const r = t.getBoundingClientRect(), dx = e.clientX - r.left - t.clientWidth / 2, dy = e.clientY - r.top - t.clientHeight / 2; setTs(s, (t.scrollLeft + dx) / ts, (t.scrollTop + dy) / ts, dx, dy);
+  }, { passive: false });
+}
 $('ti').onclick = e => { const b = e.target.closest('.tc'); if (b) { const p = T.P[+b.dataset.p]; focus = p === root ? null : p; regroup(); tree(); } };
 $('focus').onchange = e => { const p = find(e.target.value); if (p) focus = p === root ? null : p; regroup(); tree(); };
 $('gens').onchange = () => tree();
@@ -593,4 +631,5 @@ for (const [b, v] of [['b-map', 'map'], ['b-time', 'time']]) $(b).onclick = () =
 const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; $('map').style.setProperty('--mh', h + 'px'); fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
 W = $('map').clientWidth; H = $('map').clientHeight; $('map').style.setProperty('--mh', H + 'px'); measure(); home(); use(demoTree(), true); reading.ready();
 const ro = new ResizeObserver(size); ro.observe($('map'));
+new ResizeObserver(() => { const t = $('tree'); if (tdim && t.clientWidth) setTs(ts, t.scrollLeft / ts, t.scrollTop / ts); }).observe($('tree'));
 }

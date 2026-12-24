@@ -35,6 +35,7 @@ const core = (() => {
   // "1731/32" is one winter under the old and new calendars, which ended in 1752. Later, or further apart, a slash means a range.
   function slash(a, t) {
     if (!t) return [a];
+    if (t.length < 2) return [a < 1752 && (a + 1) % 10 === +t ? a + 1 : a]; // "1731/2"
     let b = t.length > 2 ? +t : a - a % 100 + +t; if (t.length < 3 && b < a && a % 100 === 99) b += 100;
     return b === a + 1 && a < 1752 ? [b] : b > a ? [a, b] : [a];
   }
@@ -44,7 +45,7 @@ const core = (() => {
     if (/@#D(FRENCH|HEBREW)|\bB\.?C\b/.test(s)) return null;
     s = s.replace(/@#D[^@]*@/g, ' ');
     const cut = s.replace(/\([^)]*\)/g, ' '); if (/\d{3}/.test(cut)) s = cut;
-    const ys = [...s.matchAll(/(?<!\d)(\d{3,4})(?:\/(\d{2,4}))?(?!\d)/g)].flatMap(m => slash(+m[1], m[2])).filter(y => y > 100 && y <= NOW + 1);
+    const ys = [...s.matchAll(/(?<!\d)(\d{3,4})(?:\/(\d{1,4})(?![\d/]))?(?!\d)/g)].flatMap(m => slash(+m[1], m[2])).filter(y => y > 100 && y <= NOW + 1);
     if (!ys.length) return null;
     const a = Math.min(ys[0], ys[1] ?? ys[0]), b = Math.max(ys[0], ys[1] ?? ys[0]);
     const m = /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)/.exec(s), d = /(?<!\d)(\d{1,2})\s+[A-Z]{3}/.exec(s);
@@ -204,7 +205,7 @@ const core = (() => {
   const ALIAS = { newyorkcity: 'New York', nyc: 'New York', nycity: 'New York', newyorkny: 'New York', manhattanisland: 'Manhattan', newamsterdam: 'Manhattan', nieuwamsterdam: 'Manhattan', beverwyck: 'Albany', beverwijck: 'Albany', fortorange: 'Albany', wiltwyck: 'Kingston', wiltwijck: 'Kingston', bronxborough: 'Bronx', thebronx: 'Bronx', boroughofbrooklyn: 'Brooklyn', cityofnewyork: 'New York' };
   const NYC5 = ['newyork', 'kings', 'queens', 'richmond', 'bronx'];
 
-  const ADDR = /^\d|\d(st|nd|rd|th)\b|\b(ward|church|chapel|cathedral|synagogue|temple|parish|hospital|infirmary|asylum|almshouse|sanatorium|cemetery|school|college|hotel|prison|courthouse)\b|\b(st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|pl|place|broadway|court|terrace)\.?$/i;
+  const ADDR = /^\d|^e\.? ?d\.? ?\d|\b(enumeration|assembly|election) district\b|\bprecinct\b|\d(st|nd|rd|th)\b|\b(ward|church|chapel|cathedral|synagogue|temple|parish|hospital|infirmary|asylum|almshouse|sanatorium|cemetery|school|college|hotel|prison|courthouse)\b|\b(st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|pl|place|broadway|court|terrace)\.?$/i;
 
   function gazetteer(D) {
     const G = [], by = new Map(), hist = D.hist.map(h => h.split(';').map(x => [+x.slice(0, 4), x.slice(4)]));

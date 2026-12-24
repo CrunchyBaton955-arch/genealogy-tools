@@ -54,10 +54,18 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       if (!/^(canals|seats|c\d)$/.test(id)) assert.notEqual(await drawn(), before, id + ' switch does nothing');
       await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
     }
+    // The wheel zooms the map from the full view, and back out lets the page scroll again
+    { await p.click('[data-m=home]'); const scale = () => p.$eval('#base', e => +e.getAttribute('transform').match(/scale\((.*)\)/)[1]), z0 = await scale(), m = await p.$eval('#svg', e => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 3, r.top + r.height / 2]; });
+      await p.waitForTimeout(300); await p.mouse.move(...m); await p.mouse.wheel(0, -200); await p.waitForTimeout(100); assert.ok(await scale() > z0 * 1.3, 'the wheel does not zoom the map');
+      for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, 200); await p.waitForTimeout(60); } assert.ok(Math.abs(await scale() / z0 - 1) < .001, 'the wheel does not stop at the whole state');
+      const y = await p.evaluate(() => scrollY); await p.mouse.wheel(0, 200); await p.waitForTimeout(200); assert.ok(await p.evaluate(() => scrollY) > y, 'the map traps the page scroll'); await p.evaluate(() => scrollTo(0, 0)); }
     // City names follow the census of the year on the map
     await p.click('[data-m=home]'); const names = () => p.$$eval('#towns text', a => a.map(e => e.textContent));
     await year(1900); let n = await names(); for (const c of ['Rochester', 'Syracuse', 'Utica', 'Albany']) assert.ok(n.includes(c), c + ' is missing in 1900');
     for (const id of ['seats', 'c3', 'c2', 'c1']) { const before = (await names()).join(); await p.click(`[data-layer=${id}]`); assert.notEqual((await names()).join(), before, id + ' switch does nothing'); await p.click(`[data-layer=${id}]`); }
+    // Where names collide the bigger place wins; hill shading starts off and every size of place starts on
+    await year(2000); const top = await names(); for (const c of ['New York', 'Buffalo']) assert.ok(top.includes(c), c + ' lost its place to a smaller neighbor in 2000'); await year(1900);
+    assert.deepEqual(await p.$$eval('[data-layer]', a => a.filter(e => !e.checked).map(e => e.dataset.layer)), ['roads', 'relief']);
     assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /12 in 1900/);
     assert.ok(n.includes('Johnstown'), 'a county seat lost its place in 1900'); await year(1780); n = await names(); assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /none in 1780/); assert.ok(n.includes('Johnstown'), 'the Montgomery County seat is missing in 1780'); assert.ok(!n.includes('Schenectady'), 'a city is sized before the first census');
     // Before 1870 village sizes come from the gazetteer, and the list in words has every place whatever the map has room for
@@ -65,6 +73,14 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     const kinds = await p.$$eval('#layers .m', a => a.map(e => e.getAttribute('d'))); assert.equal(new Set(kinds).size, 6, 'two kinds of place share a shape');
     await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
+
+    // Seats go by the name of the year, and none is lost for being written another way in the place list
+    for (const [y, has, not] of [[1800, 'near Mineola (Queens)', 'Mineola (Nassau)'], [1860, 'Watkins (Schuyler)', 'Watkins Glen'], [1860, 'Richmondtown (Richmond)', 'Richmond (Richmond)'], [1920, 'Hudson Falls (Washington)', 'Sandy Hill'], [2020, 'Watkins Glen (Schuyler)', 'Watkins (']]) {
+      await year(y); const t = (await p.textContent('#plb')).split('County seats')[1] || ''; assert.ok(t.includes(has) && !t.includes(not), `${has} in ${y}`); }
+    // A change of text size on another tab must not lose track of the buttons over the map
+    { await year(2000); await p.click('#tab-time'); await p.click('#readbox summary'); await p.check('input[name=kit-size][value=xl]'); await p.click('#tab-map');
+      assert.deepEqual(await p.evaluate(() => { const at = e => e.getBoundingClientRect(), B = [...document.querySelectorAll('.pad, #sy, #laybox summary')].map(at); return [...document.querySelectorAll('#towns text')].filter(e => { const r = at(e); return B.some(q => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top); }).map(e => e.textContent); }), [], 'names under the buttons');
+      await p.click('#readbox summary'); await p.click('#readbox >> text=Back to defaults'); await p.click('#readbox summary'); await year(1838); }
 
     // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top
     await p.click('#tab-time'); assert.match(await p.textContent('#tsum'), /years with a New York record, 1762 to 2009/);
@@ -74,6 +90,14 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.match(await p.textContent('#trel'), /Reuben Lord is the 3rd great-grandfather of Eleanor Whitlock/);
     const tops = await p.$$eval('.tc', a => Object.fromEntries(a.map(e => [e.title, parseFloat(e.style.top)])));
     assert.ok(tops['Reuben Lord'] < tops['Phebe Lord'] && tops['Phebe Lord'] < tops['Eleanor Whitlock']); assert.ok(!('Frank Teller' in tops));
+    // Tree by mouse: dragging moves it and picks nobody, the wheel zooms where the pointer is, a plain click still picks
+    { const at = () => p.$eval('.tc[title="Phebe Lord"]', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }), said = await p.textContent('#trel');
+      await p.$eval('#tree', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-t=home]'); const a = await at();
+      await p.mouse.move(a[0], a[1]); await p.mouse.down(); await p.mouse.move(a[0] + 80, a[1] + 40, { steps: 5 }); await p.mouse.up(); const b = await at();
+      assert.ok(Math.abs(b[0] - a[0] - 80) < 2 && Math.abs(b[1] - a[1] - 40) < 2, 'the tree does not follow the mouse'); assert.equal(await p.textContent('#trel'), said, 'a drag picked someone');
+      await p.waitForTimeout(300); await p.mouse.wheel(0, -100); await p.waitForFunction(w => document.querySelector('.tc[title="Phebe Lord"]').getBoundingClientRect().width > w + 1, b[2], { timeout: 5000 }); const c = await at();
+      assert.ok(Math.abs(c[0] - b[0]) < 3 && Math.abs(c[1] - b[1]) < 3, 'the wheel does not zoom where the pointer is');
+      await p.mouse.click(c[0], c[1]); assert.match(await p.textContent('#trel'), /Phebe Lord is the/); await p.click('#b-all'); await p.click('#tab-time'); await p.click('#y1776 [data-tree]'); }
     await p.click('#b-map'); assert.match(await p.textContent('#set option:checked'), /Branch of Reuben Lord/); assert.ok(!(await p.textContent('#who')).includes('Teller'));
     await p.selectOption('#set', 'anc');
 
@@ -93,7 +117,7 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.equal(await p.evaluate(() => document.cookie), ''); assert.equal(await stored(), choices);
     await p.setInputFiles('#file', file('x.ged', 'hello'));
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
-    await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
+    await p.click('#tab-map'); await p.click('[data-m=in]'); await p.click('#forget'); assert.match(await msg(), /has been forgotten/); { const v = () => p.getAttribute('#base', 'transform'), f = await v(); await p.click('[data-m=home]'); assert.equal(f, await v(), 'the map stays zoomed in'); }
 
     // A person who may be living is named nowhere until the visitor asks; both parents show whatever their sex; forgetting leaves nothing
     const indi = (i, n, fam, ...ev) => [`0 @K${i}@ INDI`, `1 NAME ${n} /Quagga/`, ...(fam ? [`1 FAMC @${fam}@`] : []), ...ev.flatMap(([t, d, pl]) => [`1 ${t}`, `2 DATE ${d}`, ...(pl ? [`2 PLAC ${pl}`] : [])])];

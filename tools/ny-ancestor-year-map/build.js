@@ -47,14 +47,16 @@ for (const v of JSON.parse(read(dir + '/villages.json'))) {
 }
 
 // County seats on the map: [county, first year, last year, name, x, y]. A seat with no point in the place list is left off.
+// A seat whose place changed its name is kept under today's name, and the page calls it by the name of the year.
+const AT = { Richmondtown: 'Richmond', 'near Mineola': 'Mineola' }; // seats the place list has under another name
 D.seats = [];
 for (const id in counties) (counties[id].seats || []).forEach(([from, text], i, all) => {
   if (/^(none|no official)/.test(text)) return;
   for (const part of text.replace(/\([^)]*\)/g, '').replace(/,? (with|in turn|in dispute|in North).*$/, '').split(/ and |, /)) {
-    const name = part.trim().replace(/^New York City$/, 'New York'), renamed = new RegExp(name + ' \\(now ([^)]*)\\)').exec(text), old = /\(then ([^)]*)\)/.exec(text);
+    const name = part.trim().replace(/^New York City$/, 'New York'), renamed = new RegExp(name + ' \\(now ([^)]*)\\)').exec(text), old = /\(then ([^)]*)\)/.exec(text), now = D.was.find(w => w[2] === name && w[1] === id)?.[0];
     const find = n => { const a = places.filter(p => p.n === n && (p.c === id || p.was.includes(id))); return a.find(p => p.k === 'c') || a[0]; };
-    const p = find(name) || renamed && find(renamed[1]);
-    if (p) D.seats.push([id, from, all[i + 1] ? all[i + 1][0] : 9999, old ? old[1] : name, p.x, p.y]); else if (process.argv.includes('--verbose')) console.log('no point for the seat', id, from, text);
+    const p = find(now || AT[name] || name) || renamed && find(renamed[1]);
+    if (p) D.seats.push([id, from, all[i + 1] ? all[i + 1][0] : 9999, old ? old[1] : now || name, p.x, p.y]); else if (process.argv.includes('--verbose')) console.log('no point for the seat', id, from, text);
   }
 });
 

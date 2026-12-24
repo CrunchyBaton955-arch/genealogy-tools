@@ -26,7 +26,7 @@ Click a county, or pick it from the list, for that county in the chosen year: wh
 
 ## Display choices
 
-"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, hill shading, county lines, county colors, county names and the names beside pins. Six more switches name places without a pin: every place in the visitor's file, county seats, and four sizes of city, place and village. Highways and the two smallest sizes start off. Every kind of place has its own shape as well as its own color, and the same places are listed as text below the map. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
+"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, hill shading, county lines, county colors, county names and the names beside pins. Six more switches name places without a pin: every place in the visitor's file, county seats, and four sizes of city, place and village. Highways and hill shading start off, and everything else starts on. Every kind of place has its own shape as well as its own color, and the same places are listed as text below the map. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use. On the map and the tree, hold and drag to move and use the wheel to zoom; the buttons do the same.
 
 ## Build
 
@@ -57,7 +57,7 @@ You only need this to change the map itself. It downloads about 200 MB and takes
 npm ci
 pip install -r pipeline/requirements.txt
 npm run data                   # downloads/, then work/data.json, born.json and population.json
-cp data/counties.json data/oldnames.json work/     # kept by hand, not built
+cp data/counties.json data/oldnames.json data/villages.json work/     # kept by hand, not built
 python3 pipeline/build_relief.py work               # hill shading
 python3 pipeline/build_cities.py work               # cities and their size at each census
 node build.js --data work      # try the page with the new data
