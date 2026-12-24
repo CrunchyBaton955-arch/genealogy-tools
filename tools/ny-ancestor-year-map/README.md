@@ -83,4 +83,4 @@ Below 1.0.0 until the tool is finished. Versions first labelled 1.0.0, 1.1.0, 1.
 
 County boundaries: Kathryn Ford Thorne, New York Historical Counties, data set, Laura Rico-Beck, digital comp., Atlas of Historical County Boundaries, ed. John H. Long (Chicago: The Newberry Library, 2010). Other data: USGS, U.S. Census Bureau, Terrain Tiles, Stanford University's Spatial History Project, Natural Earth, and Jeremy Atack (Vanderbilt University). Full credits: [data/LICENSE.md](data/LICENSE.md).
 
-The code is MIT. **The data, and any built page containing it, are CC BY-NC-SA 2.5**: credit it, do not sell it or put adverts on it, and share changes on the same terms. See [LICENSE.md](../../LICENSE.md).
+Free for personal, academic and other noncommercial use. The code is PolyForm Noncommercial 1.0.0. The county lines are CC BY-NC-SA 2.5. The canal and railroad lines are used by permission given for this tool. See [LICENSE.md](../../LICENSE.md).

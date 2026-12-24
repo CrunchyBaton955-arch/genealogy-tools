@@ -1,0 +1,20 @@
+name: An idea or a problem
+description: Suggest an improvement, offer to help, or report something that does not work.
+title: "Idea: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Please do not attach a family tree file or name living people."
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, or what went wrong?
+      description: For a problem, say which browser you use. If a file caused it, write a small invented example.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Working together
+      options:
+        - label: I would like to help with this
