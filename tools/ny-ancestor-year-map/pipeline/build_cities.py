@@ -5,11 +5,13 @@ import csv, json, math, os, sys, urllib.request
 from pyproj import CRS, Transformer
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(HERE, sys.argv[1] if len(sys.argv) > 1 else 'data')
+OUT = os.path.join(HERE, sys.argv[1] if len(sys.argv) > 1 else 'data'); os.makedirs(OUT, exist_ok=True)
+DATA = next(f for f in (os.path.join(OUT, 'data.json'), os.path.join(HERE, 'data/data.json')) if os.path.exists(f))  # the new map data when it is there
 SOURCE = os.path.join(HERE, 'downloads/cities.csv')
 if not os.path.exists(SOURCE):
     os.makedirs(os.path.dirname(SOURCE), exist_ok=True)
-    urllib.request.urlretrieve('https://raw.githubusercontent.com/cestastanford/historical-us-city-populations/master/data/1790-2010_MASTER.csv', SOURCE)
+    urllib.request.urlretrieve('https://raw.githubusercontent.com/cestastanford/historical-us-city-populations/9b267baf1a7a662ca2076cc966166662346f80bc/data/1790-2010_MASTER.csv', SOURCE + '.part')
+    os.replace(SOURCE + '.part', SOURCE)
 # The map's own projection and 50 metre units (see build_data.py); y runs down the page
 MAP = CRS.from_proj4('+proj=aea +lat_1=41 +lat_2=44.5 +lat_0=42.75 +lon_0=-75.8 +datum=NAD83 +units=m')
 UNIT, NEAR = 50, 160  # a gazetteer place of the same name within 8 km is the same place
@@ -20,7 +22,7 @@ NAMES = {'New York City': 'New York', 'Johnson City/Village': 'Johnson City', 'L
          'Watervliet (West Troy)': 'Watervliet', 'Bath On Hudson': 'Bath-on-Hudson', 'Fishkill On Hudson': 'Fishkill-on-Hudson'}
 
 places = {}
-for line in json.load(open(os.path.join(HERE, 'data/data.json')))['gaz'].split('\n'):
+for line in json.load(open(DATA))['gaz'].split('\n'):
     name, _, x, y = line.split('|')[:4]
     places.setdefault(name.lower(), []).append((int(x), int(y)))
 project = Transformer.from_crs('EPSG:4326', MAP, always_xy=True)

@@ -1,14 +1,15 @@
 # Hill shading for the map, as one grey picture: dark where land faces away from a north-west light, pale where it faces it.
 # Reads elevation tiles (Terrain Tiles on AWS, https://registry.opendata.aws/terrain-tiles/) and writes relief.webp and relief.json.
 #   python3 pipeline/build_relief.py [output folder, default data]
-import io, json, math, os, sys, urllib.request
+import json, math, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from pyproj import CRS, Transformer
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(HERE, sys.argv[1] if len(sys.argv) > 1 else 'data')
+OUT = os.path.join(HERE, sys.argv[1] if len(sys.argv) > 1 else 'data'); os.makedirs(OUT, exist_ok=True)
+DATA = next(f for f in (os.path.join(OUT, 'data.json'), os.path.join(HERE, 'data/data.json')) if os.path.exists(f))  # the new map data when it is there
 TILES = os.path.join(HERE, 'downloads/terrain'); os.makedirs(TILES, exist_ok=True)
 # The map's own projection and 50 metre units (see build_data.py); y runs down the page
 MAP = CRS.from_proj4('+proj=aea +lat_1=41 +lat_2=44.5 +lat_0=42.75 +lon_0=-75.8 +datum=NAD83 +units=m')
@@ -27,7 +28,8 @@ def tile(t):
     f = os.path.join(TILES, '%d-%d-%d.png' % (ZOOM, *t))
     if not os.path.exists(f):
         body = urllib.request.urlopen('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png' % (ZOOM, *t), timeout=30).read()
-        with open(f, 'wb') as o: o.write(body)
+        with open(f + '.part', 'wb') as o: o.write(body)
+        os.replace(f + '.part', f)
     a = np.asarray(Image.open(f).convert('RGB')).astype('f4')
     return t, a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
 
@@ -50,7 +52,7 @@ edge = np.minimum(np.minimum(np.arange(w), np.arange(w)[::-1])[None, :], np.mini
 shade *= (edge / FADE).clip(0, 1)
 
 # Full strength in New York, fainter beyond it, so the state stands out
-data, mask = json.load(open(os.path.join(HERE, 'data/data.json'))), Image.new('L', (w, h))
+data, mask = json.load(open(DATA)), Image.new('L', (w, h))
 def arc(i):
     a = np.array(data['arcs'][~i if i < 0 else i]).reshape(-1, 2).cumsum(0)
     return a[::-1] if i < 0 else a

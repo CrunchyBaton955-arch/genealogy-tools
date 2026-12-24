@@ -57,7 +57,7 @@ You only need this to change the map itself. It downloads about 200 MB and takes
 npm ci
 pip install -r pipeline/requirements.txt
 npm run data                   # downloads/, then work/data.json, born.json and population.json
-cp data/counties.json data/oldnames.json work/     # kept by hand, not built
+cp data/counties.json data/oldnames.json data/villages.json work/     # kept by hand, not built
 python3 pipeline/build_relief.py work               # hill shading
 python3 pipeline/build_cities.py work               # cities and their size at each census
 node build.js --data work      # try the page with the new data

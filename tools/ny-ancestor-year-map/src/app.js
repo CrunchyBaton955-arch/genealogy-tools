@@ -75,7 +75,7 @@ function regroup() {
   $('setb').hidden = $('setb').disabled = !b; $('setb').textContent = b ? `Branch of ${nameOf(focus)}` : 'Branch'; if (!b && $('set').value === 'branch') $('set').value = 'anc';
   $('root').value = tag(root); $('focus').value = tag(focus || root);
   const s = new Set(); for (const p of people()) if (shown(p)) for (const e of p.ev) if (e.pl && e.d.ex && onMap(rs(e.pl, e.d.a))) s.add(e.d.a);
-  recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b);
+  recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b); fileSpots = placesInFile();
 }
 function busiest() {
   let b = 0, by = 1850;
@@ -92,7 +92,7 @@ async function load(f) {
   } catch (e) { say(e.message || 'That file could not be read.', 1); }
 }
 $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
-$('forget').onclick = () => { year = 1838; use(demoTree(), true); home(); say('Your file has been forgotten. This is the invented example again.'); };
+$('forget').onclick = () => { year = 1838; home(); use(demoTree(), true); say('Your file has been forgotten. This is the invented example again.'); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer?.files[0]); });
 
@@ -237,7 +237,7 @@ function compute() {
 }
 function draw() {
   if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
-  res = compute(); filePlaces = placesInFile(); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
+  res = compute(); filePlaces = fileSpots.map(g => ({ n: Z.called(g.n, year), x: g.x, y: g.y, own: 1 })); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
   $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path data-c="${id}" d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
@@ -282,24 +282,24 @@ function pins() {
   spots.forEach((s, i) => {
     if (s.x < -30 || s.y < -30 || s.x > W + 30 || s.y > H + 30) return;
     const n = s.o.length, r = s.r, rec = s.o.some(o => o.rec), on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
-    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
+    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
     out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
   $('pins').innerHTML = out.join(''); pinBox = box;
 }
 /* Names of places with no pin this year: those in the file, then large cities, county names and smaller places. Each is drawn only where its name fits, so more appear on zooming in. */
-let filePlaces = [];
+let filePlaces = [], fileSpots = [];
 const spot = p => p.x + ',' + p.y;
 function placesInFile() {
   const m = new Map();
-  for (const p of people()) if (shown(p)) for (const e of [...p.ev, ...p.late]) if (e.pl) { const r = rs(e.pl, e.d?.a ?? p.b?.a ?? 1850); if (r.k === 'pt') m.set(spot(r.g), { n: Z.called(r.g.n, year), x: r.g.x, y: r.g.y, own: 1 }); }
+  for (const p of people()) if (shown(p)) for (const e of [...p.ev, ...p.late]) if (e.pl) { const r = rs(e.pl, e.d?.a ?? p.b?.a ?? 1850); if (r.k === 'pt') m.set(spot(r.g), r.g); }
   return [...m.values()];
 }
 // The buttons over the map, measured again only when the map or the text changes size
 let ctl = [], ctlFor = '';
 function controls() {
   const now = [W, H, zs, wide].join();
-  if (now !== ctlFor) { const m = svg.getBoundingClientRect(); ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
+  if (now !== ctlFor) { const m = svg.getBoundingClientRect(); if (!m.width) return ctl; /* another tab is open */ ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
   return ctl;
 }
 const near = (a, b) => { const d = Math.hypot(a.x - b.x, a.y - b.y); return d < 20 || a.n === b.n && d < 160; }; // under 1 km apart, or one name within 8 km
@@ -311,13 +311,13 @@ function sized() {
 }
 function seatsNow() {
   const on = new Set(act.map(i => D.cv[i][0])), o = [];
-  for (const [id, from, to, n, x, y] of D.seats) if (from <= year && year < to && on.has(id)) { const q = o.find(p => p.n === n && near(p, { n, x, y })); if (q) q.of.push(id); else o.push({ n, x, y, of: [id] }); }
+  for (const [id, from, to, name, x, y] of D.seats) if (from <= year && year < to && on.has(id)) { const n = Z.called(name, year), q = o.find(p => p.n === n && near(p, { n, x, y })); if (q) q.of.push(id); else o.push({ n, x, y, of: [id] }); }
   return o;
 }
 function towns() {
   const o = [], taken = [...pinBox, ...controls()], cities = sized(), seats = seatsNow();
   const pinned = res.map.filter(o => !o.county).map(o => ({ n: o.name, x: o.x, y: o.y })), own = layerOn('ptree') ? filePlaces : [];
-  const free = b => b[0] > 0 && b[2] < W && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
+  const free = b => b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
   const showSeats = layerOn('seats'), isSeat = p => showSeats && seats.some(q => near(p, q));
   const others = cities.filter(p => layerOn('c' + p.c) && !own.some(q => near(p, q)));
   const onlySeats = showSeats ? seats.filter(p => !own.some(q => near(p, q)) && !others.some(q => near(p, q))) : [];
@@ -441,7 +441,7 @@ $('who').onclick = e => {
   const b = e.target.closest('button'), r = e.target.closest('.go');
   if (b?.dataset.more) { limit[b.dataset.more] = (limit[b.dataset.more] || 150) + 150; return list(); }
   if (choose(b)) return;
-  if (r) { const k1 = r.dataset.k, t = $('who').scrollTop; at = [...$('who').querySelectorAll('.go')].indexOf(r); sel = sel === k1 ? null : k1; list(); $('who').scrollTop = t; if (b) $('who').querySelectorAll('.go')[at].querySelector('.w').focus({ preventScroll: true }); if (sel) { const o = res.map.find(o => o.key === sel), x = o.x * k + tx, y = o.y * k + ty; if (x < 40 || y < 40 || x > W - 40 || y > H - 40) { tx += W / 2 - x; ty += H / 2 - y; } view(); const s = spots.find(s => s.keys.has(sel)); if (s) cap(s); } else { $('cap').hidden = true; pins(); } }
+  if (r) { const k1 = r.dataset.k, t = $('who').scrollTop, at = [...$('who').querySelectorAll('.go')].indexOf(r); sel = sel === k1 ? null : k1; list(); $('who').scrollTop = t; if (b) $('who').querySelectorAll('.go')[at].querySelector('.w').focus({ preventScroll: true }); if (sel) { const o = res.map.find(o => o.key === sel), x = o.x * k + tx, y = o.y * k + ty; if (x < 40 || y < 40 || x > W - 40 || y > H - 40) { tx += W / 2 - x; ty += H / 2 - y; } view(); const s = spots.find(s => s.keys.has(sel)); if (s) cap(s); } else { $('cap').hidden = true; pins(); } }
 };
 const day = n => `${n % 100} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.floor(n / 100) % 100 - 1]}`;
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
@@ -505,7 +505,8 @@ function place(o) {
   const { r, e, y } = o, Y = y && Math.min(y, Y1);
   if (r.k === 'pt') {
     const now = Z.cname.get(r.g.c) + ' County', id = Y >= Y0 ? Z.at(r.g, Y) : '', then = id && !/^nca/.test(id) ? nameIn(id, Y) + ' County' : '';
-    return `<span class="w">${esc(r.g.n)}, ${esc(then || now)}</span>${then && id !== r.g.c ? ` <i>(${esc(now)} today)</i>` : !then && y ? ' <i>(county today)</i>' : ''}`;
+    const n = y ? Z.called(r.g.n, y) : r.g.n;
+    return `<span class="w">${esc(n)}, ${esc(then || now)}</span>${n !== r.g.n ? ` <i>(now ${esc(r.g.n)})</i>` : ''}${then && id !== r.g.c ? ` <i>(${esc(now)} today)</i>` : !then && y ? ' <i>(county today)</i>' : ''}`;
   }
   if (r.k === 'co') return `<span class="w">${esc(Z.cname.get(r.c))} County</span> <i>town not known</i>`;
   return `<span class="w">"${esc(e.pl)}"</span> <i>${esc(r.why || '')}</i>`;

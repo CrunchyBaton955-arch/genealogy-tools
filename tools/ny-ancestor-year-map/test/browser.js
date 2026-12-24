@@ -74,6 +74,14 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
 
+    // Seats go by the name of the year, and none is lost for being written another way in the place list
+    for (const [y, has, not] of [[1800, 'near Mineola (Queens)', 'Mineola (Nassau)'], [1860, 'Watkins (Schuyler)', 'Watkins Glen'], [1860, 'Richmondtown (Richmond)', 'Richmond (Richmond)'], [1920, 'Hudson Falls (Washington)', 'Sandy Hill'], [2020, 'Watkins Glen (Schuyler)', 'Watkins (']]) {
+      await year(y); const t = (await p.textContent('#plb')).split('County seats')[1] || ''; assert.ok(t.includes(has) && !t.includes(not), `${has} in ${y}`); }
+    // A change of text size on another tab must not lose track of the buttons over the map
+    { await year(2000); await p.click('#tab-time'); await p.click('#readbox summary'); await p.check('input[name=kit-size][value=xl]'); await p.click('#tab-map');
+      assert.deepEqual(await p.evaluate(() => { const at = e => e.getBoundingClientRect(), B = [...document.querySelectorAll('.pad, #sy, #laybox summary')].map(at); return [...document.querySelectorAll('#towns text')].filter(e => { const r = at(e); return B.some(q => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top); }).map(e => e.textContent); }), [], 'names under the buttons');
+      await p.click('#readbox summary'); await p.click('#readbox >> text=Back to defaults'); await p.click('#readbox summary'); await year(1838); }
+
     // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top
     await p.click('#tab-time'); assert.match(await p.textContent('#tsum'), /years with a New York record, 1762 to 2009/);
     assert.match(await p.textContent('#y1776'), /Reuben Lord.*Born: Cherry Valley, Tryon County \(Otsego County today\)/);
@@ -109,7 +117,7 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.equal(await p.evaluate(() => document.cookie), ''); assert.equal(await stored(), choices);
     await p.setInputFiles('#file', file('x.ged', 'hello'));
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
-    await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
+    await p.click('#tab-map'); await p.click('[data-m=in]'); await p.click('#forget'); assert.match(await msg(), /has been forgotten/); { const v = () => p.getAttribute('#base', 'transform'), f = await v(); await p.click('[data-m=home]'); assert.equal(f, await v(), 'the map stays zoomed in'); }
 
     // A person who may be living is named nowhere until the visitor asks; both parents show whatever their sex; forgetting leaves nothing
     const indi = (i, n, fam, ...ev) => [`0 @K${i}@ INDI`, `1 NAME ${n} /Quagga/`, ...(fam ? [`1 FAMC @${fam}@`] : []), ...ev.flatMap(([t, d, pl]) => [`1 ${t}`, `2 DATE ${d}`, ...(pl ? [`2 PLAC ${pl}`] : [])])];

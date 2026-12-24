@@ -102,4 +102,7 @@ for (const [c, i] of Object.entries(info)) { const y = (i.seats || []).map(s => 
 for (const [y, t] of [[1790, 340120], [1850, 3097394], [1890, 6003174 - 5321], [1900, 7268894], [1950, 14830192], [2020, 20201249]]) assert.equal(Object.values(pop).reduce((n, p) => n + (p[y] || 0), 0), t, y); // 1890: reservations counted outside the counties
 
 for (const [n, y, want] of [['Ossining', 1900, 'Sing Sing'], ['Ossining', 1901, 'Ossining'], ['Ossining', 1800, 'Ossining'], ['Johnson City', 1910, 'Lestershire'], ['Albany', 1880, 'Albany']]) assert.equal(gaz.called(n, y), want);
+assert.deepEqual([['Hudson Falls', 1900], ['Hudson Falls', 1920], ['Watkins Glen', 1925], ['Watkins Glen', 1926]].map(q => gaz.called(...q)), ['Sandy Hill', 'Hudson Falls', 'Watkins', 'Watkins Glen']);
+for (const [d, want] of [['1731/2', 1732], ['1739/0', 1740], ['1850/1', 1850], ['1850/1/12', 1850]]) assert.deepEqual([core.date(d).a, core.date(d).b], [want, want], d);
+for (const s of ['E.D. 12, Albany, New York', 'Assembly District 3, Albany, New York', 'Precinct 2, Albany, New York']) assert.equal(gaz.resolve(s, 1900).g?.n, 'Albany', s);
 console.log(`ok: ${places.length} places, ${dates.length} dates, county history, ANSEL, adoptive links`);
