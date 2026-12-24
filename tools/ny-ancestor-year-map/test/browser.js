@@ -46,14 +46,24 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     assert.ok(!(await p.isVisible('#cap')), 'a drag opened a county'); await p.click('[data-m=home]');
 
     // Every map layer switch changes the map and switches back; only the choices are stored
-    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #labels text, #pins text.pl')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}`).join());
+    const drawn = () => p.evaluate(() => [...document.querySelectorAll('#base path, #base image, #labels text, #pins text.pl, #towns path')].filter(e => e.getClientRects().length).map(e => `${e.getAttribute('fill')}${e.getAttribute('stroke')}${e.getAttribute('class')}`).join());
     await year(1838); await p.click('#laybox summary');
     for (let i = 0; i < 2; i++) await p.click('[data-m=in]'); // unbuilt reservoirs show only when zoomed in
     for (const id of await p.$$eval('[data-layer]', a => a.map(e => e.dataset.layer))) {
       const before = await drawn(); await p.click(`[data-layer=${id}]`);
-      if (id !== 'canals') assert.notEqual(await drawn(), before, id + ' switch does nothing');
+      if (!/^(canals|seats|c\d)$/.test(id)) assert.notEqual(await drawn(), before, id + ' switch does nothing');
       await p.click(`[data-layer=${id}]`); assert.equal(await drawn(), before, id + ' does not switch back');
     }
+    // City names follow the census of the year on the map
+    await p.click('[data-m=home]'); const names = () => p.$$eval('#towns text', a => a.map(e => e.textContent));
+    await year(1900); let n = await names(); for (const c of ['Rochester', 'Syracuse', 'Utica', 'Albany']) assert.ok(n.includes(c), c + ' is missing in 1900');
+    for (const id of ['seats', 'c3', 'c2', 'c1']) { const before = (await names()).join(); await p.click(`[data-layer=${id}]`); assert.notEqual((await names()).join(), before, id + ' switch does nothing'); await p.click(`[data-layer=${id}]`); }
+    assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /12 in 1900/);
+    assert.ok(n.includes('Johnstown'), 'a county seat lost its place in 1900'); await year(1780); n = await names(); assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /none in 1780/); assert.ok(n.includes('Johnstown'), 'the Montgomery County seat is missing in 1780'); assert.ok(!n.includes('Schenectady'), 'a city is sized before the first census');
+    // Before 1870 village sizes come from the gazetteer, and the list in words has every place whatever the map has room for
+    await year(1860); const words = await p.textContent('#plb'); for (const w of ['Johnstown', 'Kingston', 'Ithaca', 'Johnstown (Fulton)', 'Sing Sing']) assert.ok(words.includes(w), w + ' is missing from the 1860 list');
+    const kinds = await p.$$eval('#layers .m', a => a.map(e => e.getAttribute('d'))); assert.equal(new Set(kinds).size, 6, 'two kinds of place share a shape');
+    await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
 
     // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top
@@ -84,6 +94,18 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await p.setInputFiles('#file', file('x.ged', 'hello'));
     await p.waitForFunction(() => /does not look like a GEDCOM/.test(document.getElementById('msg').textContent));
     await p.click('#forget'); assert.match(await msg(), /has been forgotten/);
+
+    // A person who may be living is named nowhere until the visitor asks; both parents show whatever their sex; forgetting leaves nothing
+    const indi = (i, n, fam, ...ev) => [`0 @K${i}@ INDI`, `1 NAME ${n} /Quagga/`, ...(fam ? [`1 FAMC @${fam}@`] : []), ...ev.flatMap(([t, d, pl]) => [`1 ${t}`, `2 DATE ${d}`, ...(pl ? [`2 PLAC ${pl}`] : [])])];
+    await p.setInputFiles('#file', file('small.ged', ['0 HEAD', ...indi(1, 'Hidden', 'F1', ['BIRT', 1990, 'Ithaca, Tompkins, New York']), ...indi(2, 'Ma', 'F2', ['BIRT', 'BEF 1850', 'Quaggaville, New York'], ['DEAT', 1890]), ...indi(3, 'Sam', 0, ['BIRT', 1820], ['DEAT', 1890]), ...indi(4, 'Sid', 0, ['BIRT', 1820], ['DEAT', 1890]), ...indi(5, 'Pa'), ...indi(6, 'Mum'),
+      '0 @F1@ FAM', '1 HUSB @K5@', '1 WIFE @K6@', '1 CHIL @K1@', '0 @F2@ FAM', '1 HUSB @K3@', '1 WIFE @K4@', '1 CHIL @K2@', '0 TRLR'].join('\n')));
+    await p.waitForFunction(() => /^6 people read/.test(document.getElementById('msg').textContent));
+    const seen = re => p.evaluate(s => { const re = RegExp(s); return re.test(document.body.innerHTML) || [...document.querySelectorAll('input')].some(e => re.test(e.value)); }, re);
+    assert.equal(await seen('Hidden Quagga'), false); await p.check('#living'); assert.match(await p.inputValue('#root'), /^Hidden Quagga/); await p.uncheck('#living'); assert.equal(await p.inputValue('#root'), 'Living person · K1');
+    const who = async (id, n) => { await p.fill(id, n); await p.press(id, 'Enter'); };
+    await who('#root', 'Ma Quagga'); await p.click('#tab-time'); await p.click('#tab-tree'); await who('#focus', 'Sam Quagga');
+    assert.match(await p.textContent('#ti'), /Sid Quagga/); assert.match(await p.textContent('#ti'), /before 1850 to 1890/);
+    await p.click('#tab-map'); await p.click('#forget'); assert.equal(await seen('Quagga'), false);
 
     // The page's own policy refuses connections even when the network is on
     await ctx.setOffline(false);

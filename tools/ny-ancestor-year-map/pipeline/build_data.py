@@ -50,7 +50,7 @@ ca=[MP(transform(P,MP(shape(f['geometry'])).intersection(wide))) for f in json.l
 gl=unary_union([MP(transform(P,MP(shape(f['geometry'])).intersection(wide))) for f in json.load(open(D+'ne/lakes.geojson'))['features'] if f['properties'].get('name') in('Lake Ontario','Lake Erie','Lake Huron','Lake Saint Clair','Lake Simcoe') and shape(f['geometry']).intersects(wide)])
 ca=[MP(g.difference(gl)) for g in ca]
 land=unary_union(us); print('land',gl.area)
-out={'land':path(unary_union([land]+ca),150,2e5),'states':''.join(path(g.boundary.buffer(0) if 0 else g,150,2e5) for g in us)}
+out={'land':path(unary_union([land]+ca),150,2e5),'states':''.join(path(g,150,2e5) for g in us)}
 # counties
 r=shapefile.Reader(D+'nb/NY_AtlasHCB/NY_Historical_Counties/NY_Historical_Counties.shp',encoding='latin1')
 V=[]
@@ -75,13 +75,12 @@ for a in t['arcs']:
         o+= [x-px,y-py];px,py=x,y
     arcs.append(o)
 gs=list(t['objects'].values())[0]['geometries'];vs=[None]*len(V)
-def tt(s):return s.title().replace('St. L','St. L')
 for g in gs:
     i=g['properties']['i'];v=V[i];A=g['arcs'] if g['type']=='MultiPolygon' else [g['arcs']]
     big=max(polys(v['c']),key=lambda p:p.area)
     try:p=polylabel(big.simplify(300),800)
     except Exception:p=big.representative_point()
-    vs[i]=[v['id'][4:],tt(v['name']),v['s'],v['e'],round(p.x/U),round(p.y/U),round(big.exterior.distance(p)/U),A]
+    vs[i]=[v['id'][4:],v['name'].title(),v['s'],v['e'],round(p.x/U),round(p.y/U),round(big.exterior.distance(p)/U),A]
 assert all(vs),[V[i]['id'] for i,x in enumerate(vs) if not x]
 # stable colours: neighbours in any shared year differ
 ids=sorted({v['id'][4:] for v in V});adj=collections.defaultdict(set)
@@ -98,7 +97,7 @@ print('colours',max(col.values())+1)
 out['arcs']=arcs;out['cv']=vs;out['col']=col
 # history per point
 def hist(x,y):
-    p=Point(x,y);hit=[]
+    p=Point(x,y)
     near=[V[j] for j in tr.query(p.buffer(4000))]
     yrs=sorted({v['s']//10000 for v in near}|{v['e']//10000+0 for v in near if v['e']<9e7})
     h=[];last='?'
@@ -133,7 +132,7 @@ for ln in open(D+'gaz/place.txt',encoding='utf-8').read().splitlines()[1:]:
     q=[a.strip() for a in ln.split('\t')];m=re.match(r'(.*) (city|village|CDP)( \(.*\))?$',q[3])
     if m and m[2]!='CDP':pl.append([m[1],None,float(q[11]),float(q[10]),'c' if m[2]=='city' else 'v'])
 norm=lambda s:re.sub(r'[^a-z0-9]','',re.sub(r'\bsaint\b','st',s.lower()))
-c2={norm(v):v for v in cn.values()};id2={}
+id2={}
 for i,_ in modern:
     id2[i]=next(v for v in cn.values() if norm(v.replace(' County',''))==norm(i))
 for p in pl:
@@ -151,11 +150,12 @@ for k,p in sorted(best.items()):
     G.append(f"{p[0]}|{mid[p[1]]}|{round(x/U)}|{round(y/U)}|{fl}|{hi}")
 out['gaz']='\n'.join(G);out['hist']=list(HS);print('gaz',len(G),'hist',len(HS))
 # water
-gate={'Great Sacandaga Lk':1930,'Stillwater Reservoir':1925,'Ashokan':1915,'Pepacton':1955,'Neversink Res':1954,'Rondout Res':1950,'Schoharie Res':1926,'Cannonsville':1964,'Delta Res':1912,'Allegheny Res':1965,'Hinckley Res':1915,'Kensico':1917,'New Croton':1906}
-fipsgate={('Indian Lk','041'):1898,('Allegheny Riv','009'):None}
+gate={'Great Sacandaga Lk':1930,'Stillwater Reservoir':1925,'Ashokan':1915,'Pepacton':1955,'Neversink Res':1954,'Rondout Res':1950,'Schoharie Res':1926,'Cannonsville':1964,'Delta Res':1912,'Allegheny Res':1965,'Hinckley Res':1915,'New Croton':1906}
+# Names used elsewhere too, so the county is needed. The Census Bureau calls Kensico Reservoir by the lake it drowned, Rye Lake.
+gate_in={('Indian Lk','041'):1898,('Rye Lk','119'):1917}
 W=collections.defaultdict(list);drop=set()
 for z in sorted(glob.glob(D+'tiger/*.zip')):
-    fp=z[-7:-4]
+    fp=re.search(r'_36(\d{3})_areawater',z)[1]
     for sr in rd(z).iterShapeRecords():
         d=sr.record.as_dict();n=d['FULLNAME'];m=d['MTFCC']
         if d['AWATER']<90000 and not n.startswith('Great Sac'):continue
@@ -163,24 +163,24 @@ for z in sorted(glob.glob(D+'tiger/*.zip')):
         y=0
         for a,b in gate.items():
             if n.startswith(a):y=b
-        if (n,fp)==('Indian Lk','041'):y=1898
+        y=gate_in.get((n,fp),y)
         if not y and (m=='H2040' or re.search(r'Res(v|\b|er)',n)):
             drop.add(n);continue
         W[(y,'r' if m[:2]=='H3' else 'l')].append(transform(P,shape(sr.shape.__geo_interface__)))
 print('dropped reservoirs',len(drop))
+missing=(set(gate.values())|set(gate_in.values()))-{y for y,k in W}
+assert not missing,f'no water found for the reservoirs of {sorted(missing)}'
 out['water']=[]
 for (y,k),g in sorted(W.items()):
     u=unary_union([make_valid(a) for a in g]).buffer(15).buffer(-15)
     big=path(MultiPolygon([p for p in polys(u) if p.area>=(6e5)]),70,6e5)
     small=path(MultiPolygon([p for p in polys(u) if 1.5e5<=p.area<6e5]),60,1.5e5) if not y else ''
-    q=max(polys(u),key=lambda p:p.area).representative_point()
     out['water'].append([y,big,small]);print(y,k,len(big),len(small))
 # rivers, light lines
 R=[]
 A5=CRS.from_wkt(open(D+'atack/canals/19thC_Canals_March2017.prj').read());TA=Transformer.from_crs(A5,L,always_xy=True).transform
 def PA(x,y,z=None):
     a,b=TA(x,y);return a,[-i for i in b] if hasattr(b,'__len__') else -b
-wp=transform(P,win.segmentize(.2))
 def lines(g):
     return [g] if g.geom_type=='LineString' else [q for p in getattr(g,'geoms',[]) for q in lines(p)]
 def lpath(gs,tol):

@@ -32,13 +32,19 @@ const core = (() => {
   /* ---------- dates ---------- */
   const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
   // {a,b: first and last possible year; ex: a definite single year; per: a stated period; bef, aft; o: sort order}
+  // "1731/32" is one winter under the old and new calendars, which ended in 1752. Later, or further apart, a slash means a range.
+  function slash(a, t) {
+    if (!t) return [a];
+    let b = t.length > 2 ? +t : a - a % 100 + +t; if (t.length < 3 && b < a && a % 100 === 99) b += 100;
+    return b === a + 1 && a < 1752 ? [b] : b > a ? [a, b] : [a];
+  }
   function date(raw) {
     if (!raw) return null;
     let s = raw.toUpperCase();
     if (/@#D(FRENCH|HEBREW)|\bB\.?C\b/.test(s)) return null;
     s = s.replace(/@#D[^@]*@/g, ' ');
     const cut = s.replace(/\([^)]*\)/g, ' '); if (/\d{3}/.test(cut)) s = cut;
-    const ys = [...s.matchAll(/(?<!\d)(\d{3,4})(?:\/(\d{2,4}))?(?!\d)/g)].map(m => +m[1] + (m[2] ? 1 : 0)).filter(y => y > 100 && y <= NOW + 1);
+    const ys = [...s.matchAll(/(?<!\d)(\d{3,4})(?:\/(\d{2,4}))?(?!\d)/g)].flatMap(m => slash(+m[1], m[2])).filter(y => y > 100 && y <= NOW + 1);
     if (!ys.length) return null;
     const a = Math.min(ys[0], ys[1] ?? ys[0]), b = Math.max(ys[0], ys[1] ?? ys[0]);
     const m = /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)/.exec(s), d = /(?<!\d)(\d{1,2})\s+[A-Z]{3}/.exec(s);
@@ -65,21 +71,23 @@ const core = (() => {
     let m, keep = false;
     while ((m = re.exec(text))) {
       const q = ln.exec(m[0].replace(/^\ufeff/, '')); if (!q) { skipped++; continue; }
-      const L = +q[1], n = { t: q[3].toUpperCase(), v: (q[4] || '').trim(), c: [] };
+      const L = +q[1], n = { t: q[3].toUpperCase(), v: q[4] || '', c: [] };
       if (L === 0) { keep = n.t === 'INDI' || n.t === 'FAM'; if (keep) { n.id = q[2]; recs.push(n); } st = [n]; continue; }
       if (!keep || L > 4 || !st[L - 1]) continue;
-      if (n.t === 'CONC' || n.t === 'CONT') { const p = st[L - 1]; p.v += (n.t === 'CONT' ? ' ' : '') + n.v; continue; }
+      if (n.t === 'CONC' || n.t === 'CONT') { const p = st[L - 1]; p.v += (n.t === 'CONT' ? ' ' : '') + n.v; continue; } // a line can be split at a space, so nothing is trimmed until all parts are joined
       st[L - 1].c.push(n); st[L] = n; st.length = L + 1;
     }
+    const trim = n => { n.v = n.v.trim(); n.c.forEach(trim); }; recs.forEach(trim);
     const get = (n, t) => n.c.find(x => x.t === t), all = (n, t) => n.c.filter(x => x.t === t), ref = v => v.replace(/@/g, '');
-    const P = new Map(), F = new Map();
+    const P = new Map();
     const evs = (n, into, late, und) => {
       for (const e of n.c) {
         const ty = get(e, 'TYPE')?.v || '', after = LATE[e.t] || (!SKIP.has(e.t) && LATETYPE.test(ty) ? ty.toLowerCase() : '');
         if (!after && (SKIP.has(e.t) || SKIPTYPE.test(ty))) continue;
         const d = date(get(e, 'DATE')?.v); let pl = get(e, 'PLAC')?.v || '';
         if (!pl) { const ad = get(e, 'ADDR'); if (ad) pl = ['CITY', 'STAE', 'CTRY'].map(t => get(ad, t)?.v).filter(Boolean).join(', '); }
-        (d ? after ? late : into : und).push({ t: e.t, d, pl: pl.trim(), l: after || LABEL[e.t] || (ty || e.t.replace(/^_/, '')).toLowerCase() });
+        if (!d && !pl.trim()) continue;
+        (d ? after ? late : into : und).push({ t: e.t, d, pl: pl.trim(), l: after || LABEL[e.t] || (ty || e.t.replace(/^_+/, '') || 'record').toLowerCase() });
       }
     };
     for (const r of recs) if (r.t === 'INDI') {
@@ -118,16 +126,16 @@ const core = (() => {
       }
     }
     for (const p of P.values()) {
-      p.ev = p.ev.filter(e => (!p.b || p.b.aft || e.d.b >= p.b.a) && (!p.d || e.d.a <= p.d.b)).sort((x, y) => x.d.o - y.d.o || (x.kid || 0) - (y.kid || 0));
-      const last = p.ev.at(-1)?.d.b ?? p.b?.b;
-      p.max = Math.min(p.b && !p.b.aft ? p.b.b : 9999, last ?? 9999);
+      p.ev = p.ev.filter(e => (!p.b || p.b.aft || p.b.bef || e.d.b >= p.b.a) && (!p.d || p.d.aft || e.d.a <= p.d.b)).sort((x, y) => x.d.o - y.d.o || (x.kid || 0) - (y.kid || 0));
+      // Born by the earliest record. "After 1900" sets no latest year, so it says nothing here.
+      p.max = Math.min(9999, ...[p.b, ...p.ev.map(e => e.d)].filter(d => d && !d.aft).map(d => d.per ? d.a : d.b));
     }
     // Latest year each person can have been born, carried through the family, so undated people of 1800 are not taken for living ones.
     for (let i = 0, ch = true; ch && i < 40; i++) {
       ch = false;
       const cut = (p, y) => { if (y < p.max) { p.max = y; ch = true; } };
       for (const p of P.values()) for (const { p: q, birth } of p.par) if (birth) {
-        cut(q, p.max - 12); cut(p, q.max + (q.sex === 'F' ? 60 : 90)); if (q.d && !q.d.aft) cut(p, q.d.b + 1);
+        if (p.max < 9999) cut(q, p.max - 12); cut(p, q.max + (q.sex === 'F' ? 60 : 90)); if (q.d && !q.d.aft) cut(p, q.d.b + 1);
       }
     }
     for (const p of P.values()) p.living = p.priv || (!p.dead && p.max > NOW - 110);
@@ -189,12 +197,14 @@ const core = (() => {
   const US = 'alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|district of columbia|washington dc|dc|puerto rico'.split('|');
   const AB = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC PR'.split(' ');
   const AB2 = 'ala ariz ark calif colo conn del fla ill ind kans mass mich minn miss mont nebr okla ore oreg penn penna pa tenn tex vt va wash wis wisc nj nh nc sc ct ri md ohio'.split(' ');
-  const LAND = 'england|scotland|wales|ireland|northern ireland|united kingdom|uk|great britain|canada|ontario|quebec|upper canada|lower canada|canada west|canada east|nova scotia|new brunswick|newfoundland|prince edward island|manitoba|saskatchewan|alberta|british columbia|germany|deutschland|prussia|preussen|bavaria|bayern|baden|hesse|hessen|wurttemberg|saxony|hanover|holy roman empire|palatinate|pfalz|netherlands|holland|nederland|belgium|france|luxembourg|switzerland|austria|hungary|austria hungary|slovakia|czechoslovakia|czech republic|bohemia|moravia|poland|polska|galicia|russia|russian empire|ukraine|lithuania|latvia|estonia|finland|sweden|norway|denmark|iceland|italy|italia|kingdom of the two sicilies|sicily|spain|portugal|azores|greece|turkey|ottoman empire|syria|lebanon|israel|palestine|romania|bulgaria|serbia|croatia|slovenia|yugoslavia|albania|armenia|china|japan|korea|philippines|india|australia|new zealand|south africa|mexico|cuba|jamaica|barbados|haiti|dominican republic|trinidad|bermuda|bahamas|brazil|argentina|colombia|peru|chile|guyana|new netherland curacao|new france|at sea|atlantic ocean|egypt|algeria|nigeria|ghana|isle of man|channel islands|jersey channel islands'.split('|');
+  const LAND = 'england|scotland|wales|ireland|northern ireland|united kingdom|uk|great britain|canada|ontario|quebec|upper canada|lower canada|canada west|canada east|nova scotia|new brunswick|newfoundland|prince edward island|manitoba|saskatchewan|alberta|british columbia|germany|deutschland|prussia|preussen|bavaria|bayern|baden|hesse|hessen|wurttemberg|saxony|hanover|holy roman empire|palatinate|pfalz|netherlands|holland|nederland|belgium|france|luxembourg|switzerland|austria|hungary|austria hungary|slovakia|czechoslovakia|czech republic|bohemia|moravia|poland|polska|galicia|russia|russian empire|ukraine|lithuania|latvia|estonia|finland|sweden|norway|denmark|iceland|italy|italia|kingdom of the two sicilies|sicily|spain|portugal|azores|greece|turkey|ottoman empire|syria|lebanon|israel|palestine|romania|bulgaria|serbia|croatia|slovenia|yugoslavia|albania|armenia|china|japan|korea|philippines|india|australia|new zealand|south africa|mexico|cuba|jamaica|barbados|haiti|dominican republic|trinidad|bermuda|bahamas|brazil|argentina|colombia|peru|chile|guyana|curacao|new france|at sea|atlantic ocean|egypt|algeria|nigeria|ghana|isle of man|channel islands|jersey channel islands'.split('|');
   const OUT = new Set([...US, ...LAND].map(norm)), OUTAB = new Set(AB), OUTAB2 = new Set(AB2);
   const CTRY = new Set(['usa', 'us', 'unitedstates', 'unitedstatesofamerica', 'america', 'britishcolonialamerica', 'britishamerica', 'colonialamerica', 'americancolonies', 'thirteencolonies', 'northamerica']);
   const NYS = new Set(['newyork', 'ny', 'newyorkstate', 'stateofnewyork', 'provinceofnewyork', 'colonyofnewyork', 'newyorkcolony', 'newyorkprovince', 'nystate', 'newnetherland', 'newnetherlands', 'nieuwnederland']);
   const ALIAS = { newyorkcity: 'New York', nyc: 'New York', nycity: 'New York', newyorkny: 'New York', manhattanisland: 'Manhattan', newamsterdam: 'Manhattan', nieuwamsterdam: 'Manhattan', beverwyck: 'Albany', beverwijck: 'Albany', fortorange: 'Albany', wiltwyck: 'Kingston', wiltwijck: 'Kingston', bronxborough: 'Bronx', thebronx: 'Bronx', boroughofbrooklyn: 'Brooklyn', cityofnewyork: 'New York' };
   const NYC5 = ['newyork', 'kings', 'queens', 'richmond', 'bronx'];
+
+  const ADDR = /^\d|\d(st|nd|rd|th)\b|\b(ward|church|chapel|cathedral|synagogue|temple|parish|hospital|infirmary|asylum|almshouse|sanatorium|cemetery|school|college|hotel|prison|courthouse)\b|\b(st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|pl|place|broadway|court|terrace)\.?$/i;
 
   function gazetteer(D) {
     const G = [], by = new Map(), hist = D.hist.map(h => h.split(';').map(x => [+x.slice(0, 4), x.slice(4)]));
@@ -206,6 +216,13 @@ const core = (() => {
       g.all = new Set(g.h.map(q => q[1])); G.push(g);
       const key = norm(n); by.has(key) ? by.get(key).push(g) : by.set(key, [g]);
     });
+    // A place that changed its name is found under the old one too, and is called by the name of the year
+    const was = new Map((D.was || []).map(w => [w[0], w]));
+    for (const [n, c, old] of was.values()) {
+      const g = G.find(g => g.n === n && g.c === c), key = norm(old), same = by.get(key) || [];
+      if (g && !same.some(q => q.k === 'c')) by.set(key, [...same, g]);
+    }
+    const called = (n, y) => { const w = was.get(n); return w && w[3] <= y && y < w[4] ? w[2] : n; };
     const at = (g, y) => { let r = null; for (const [s, c] of g.h) if (s <= y) r = c; return r ?? ''; };
     const look = s => {
       const t = s.replace(/\([^)]*\)/g, ' ').replace(/\b(e\.?d\.?|ward|wards|district|precinct|assembly district)\b.*$/i, ' ').replace(/^(town|village|city|township|hamlet|borough) of /i, '').trim();
@@ -225,8 +242,8 @@ const core = (() => {
       if (c === 'newyork') { const m = a.filter(g => NYC5.includes(g.c)); if (m.length === 1) return m[0]; }
       return null;
     }
-    const cache = new Map();
-    function resolve(str, y) { const k = str + '|' + y; if (!cache.has(k)) cache.set(k, res(str, y)); return cache.get(k); }
+    const cache = new Map(), forget = () => cache.clear();
+    function resolve(str, y) { const k = str + '|' + y; if (cache.size > 2e5) cache.clear(); if (!cache.has(k)) cache.set(k, res(str, y)); return cache.get(k); }
     function res(str, y) {
       let parts = str.replace(/\b\d{5}(-\d{4})?\b/g, '').split(/[,;]/).map(s => s.trim()).filter(s => /[A-Za-z]/.test(s));
       if (!parts.length) return { k: 'unk', why: 'No place name' };
@@ -237,7 +254,7 @@ const core = (() => {
       const bareNY = parts.length === 1 && ln === 'newyork';
       if (bareNY) return { k: 'st', why: us ? 'Only the state is given' : 'Only "New York": the state or the city, it does not say' };
       let ny = NYS.has(ln);
-      if (!ny && !/\b(county|co)\b/i.test(last) && (OUT.has(ln) || OUTAB.has(last) || (OUTAB2.has(ln) && parts.length > 1))) return { k: 'out' };
+      if (!ny && !/\b(county|co)\b/i.test(last) && (OUT.has(ln) || OUTAB.has(last) || (parts.length > 1 && (OUTAB.has(ln.toUpperCase()) || OUTAB2.has(ln))))) return { k: 'out' };
       const rem = ny ? parts.slice(0, -1) : parts.slice();
       if (!rem.length) return { k: 'st', why: 'Only the state is given' };
       if (!ny && ['newyorkcity', 'nyc'].includes(ln)) ny = true;
@@ -252,7 +269,8 @@ const core = (() => {
         }
         // "Dryden, Ithaca, New York": the right-hand name was a town after all
         if (!ny) return { k: 'unk', why: 'No state or country given', cand: towns.flatMap(look).slice(0, 6) };
-        if (!co.ex && towns.length && look(rem.at(-1)).length && !towns.some(t => look(t).length)) { /* fall to county */ }
+        // "123 Main St, Albany, New York": an address or building sits in the city, not the county, of that name
+        if (!co.ex && towns.length && towns.every(t => ADDR.test(t)) && look(rem.at(-1)).length) return res(rem.at(-1) + ', New York', y);
         return { k: 'co', c: co.c, note: towns.length ? `"${towns[0]}" was not found in that county, so only the county is marked` : '' };
       }
       if (!ny) return { k: 'unk', why: rem.length > 1 ? 'Not a place this page recognises as New York' : 'No state or country given', cand: rem.length === 1 ? look(rem[0]).slice(0, 6) : [] };
@@ -271,13 +289,13 @@ const core = (() => {
       }
       return { k: 'unk', why: 'In New York, but the name is not in the place list', ny: 1 };
     }
-    return { G, at, cname, cid, resolve };
+    return { G, at, called, cname, cid, resolve, forget };
   }
 
   /* ---------- one year ---------- */
   const inYear = (e, Y) => (e.d.ex && e.d.a === Y) || (e.d.per && e.d.a <= Y && Y <= e.d.b);
   function where(p, Y, rs) {
-    const b = p.b ? (p.b.bef ? p.b.a : p.b.b) : p.ev[0]?.d.a;
+    const b = p.b ? (p.b.bef ? Math.min(p.b.a, p.ev[0]?.d.a ?? 9999) : p.b.b) : p.ev[0]?.d.a; // "before 1850" with a record of 1840: known from 1840
     if (b === undefined) return { s: 'nodate' };
     if (Y < (p.b && !p.b.bef ? p.b.a : b)) return { s: 'no' };
     const lastEv = p.ev.length ? Math.max(...p.ev.map(e => e.d.aft ? e.d.a : e.d.b)) : b;
@@ -291,12 +309,15 @@ const core = (() => {
       const keep = pt.length ? out.filter(o => o.r.k === 'pt' || o.r.k === 'out').filter((o, i, a) => a.findIndex(q => q.r.g && q.r.g === o.r.g || q === o) === i) : out.slice(-1);
       return { s: 'yes', guess, at: keep };
     }
-    const before = pl.filter(e => (e.d.per ? e.d.b : e.d.a) <= Y && !(e.d.aft && e.d.a > Y));
+    // A stay counts from its last year. "After 1850" starts the year after; "from 1850" starts that year.
+    const end = e => e.d.per ? e.d.b : e.d.a, when = e => e.d.per ? e.d.b : e.d.o;
+    const before = pl.filter(e => /^\s*aft/i.test(e.d.raw) ? e.d.a < Y : end(e) <= Y).sort((a, b) => when(a) - when(b) || (a.kid || 0) - (b.kid || 0));
     if (!before.length) return { s: 'yes', guess, at: [], next: pl[0] };
-    const top = before.at(-1), y0 = top.d.a, tie = before.filter(e => e.d.a === y0).reverse();
-    const e = tie.find(e => !e.kid && rs(e.pl, y0).k === 'pt') || tie.find(e => rs(e.pl, y0).k === 'pt') || top;
+    const top = before.at(-1), y0 = end(top), tie = before.filter(e => end(e) === y0).reverse(); // latest first
+    // Within one year a known New York town wins, unless a later month puts the person outside New York
+    const e = tie.find(e => !e.kid && (k => k === 'pt' || (k === 'out' && e.d.o > e.d.a))(rs(e.pl, y0).k)) || tie.find(e => rs(e.pl, y0).k === 'pt') || top;
     const nx = pl.find(q => q.d.a > Y);
-    return { s: 'yes', guess, at: [{ e, r: rs(e.pl, e.d.a), rec: false, gap: Y - (e.d.per ? e.d.b : e.d.a), same: nx && nx.pl === e.pl ? nx : null }] };
+    return { s: 'yes', guess, at: [{ e, r: rs(e.pl, e.d.a), rec: false, gap: Y - end(e), same: nx && nx.pl === e.pl ? nx : null }] };
   }
   return { NOW, norm, decode, date, parse, parents, ancestors, rel, kin, gazetteer, where };
 })();

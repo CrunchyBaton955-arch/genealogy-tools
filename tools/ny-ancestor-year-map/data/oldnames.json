@@ -1,0 +1,9 @@
+[
+  {"now": "Ossining", "county": "westchester", "was": "Sing Sing", "from": 1813, "to": 1901, "src": "https://en.wikipedia.org/wiki/Ossining_(village),_New_York"},
+  {"now": "Hornell", "county": "steuben", "was": "Hornellsville", "from": 1820, "to": 1906, "src": "https://www.hornellsville.gov/history"},
+  {"now": "Watervliet", "county": "albany", "was": "West Troy", "from": 1836, "to": 1896, "src": "https://en.wikipedia.org/wiki/Watervliet,_New_York"},
+  {"now": "Rensselaer", "county": "rensselaer", "was": "Greenbush", "from": 1815, "to": 1897, "src": "https://en.wikipedia.org/wiki/Rensselaer,_New_York"},
+  {"now": "Hudson Falls", "county": "washington", "was": "Sandy Hill", "from": 1810, "to": 1910, "src": "https://villageofhudsonfallsny.gov/?p=5419"},
+  {"now": "Johnson City", "county": "broome", "was": "Lestershire", "from": 1892, "to": 1916, "src": "https://johnsoncityny.gov/wp-content/uploads/PRESIDENTS-AND-MAYORS-OF-THE-VILLAGE-OF-JOHNSON-CITY.pdf"},
+  {"now": "Sleepy Hollow", "county": "westchester", "was": "North Tarrytown", "from": 1874, "to": 1996, "src": "https://www.govinfo.gov/content/pkg/CREC-1997-03-11/html/CREC-1997-03-11-pt1-PgE432.htm"}
+]

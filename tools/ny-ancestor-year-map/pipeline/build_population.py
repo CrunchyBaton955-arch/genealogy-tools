@@ -23,11 +23,11 @@ FIX = {('fulton', 1890): (31650, 37650)}
 # Counted in the state total but in no county: people on Indian reservations, per the book's own note 1
 OUTSIDE = {1890: 5321}
 
-rows = [r for r in csv.DictReader(open(src / 'cencounts.csv')) if r['fips'] == '36000']
-state.update({y: int(rows[0][f'pop{y}']) for y in range(1900, 2000, 10)})
-names = [re.sub(r' (County|city)$', '', re.sub(r'^NY ', '', r['name'])) for r in csv.DictReader(open(src / 'cencounts.csv')) if r['fips'].startswith('36') and r['fips'] != '36000']
-for r in csv.DictReader(open(src / 'cencounts.csv')):
-    if r['fips'].startswith('36') and r['fips'] != '36000':
+rows = [r for r in csv.DictReader(open(src / 'cencounts.csv')) if r['fips'].startswith('36')]
+state.update({y: int(next(r for r in rows if r['fips'] == '36000')[f'pop{y}']) for y in range(1900, 2000, 10)})
+names = [re.sub(r' (County|city)$', '', re.sub(r'^NY ', '', r['name'])) for r in rows if r['fips'] != '36000']
+for r in rows:
+    if r['fips'] != '36000':
         n = key(re.sub(r' (County|city)$', '', re.sub(r'^NY ', '', r['name'])))
         pop[n] = {y: int(r[f'pop{y}']) for y in range(1900, 2000, 10) if r[f'pop{y}'].isdigit() and int(r[f'pop{y}'])}
 assert len(pop) == 62, len(pop)
