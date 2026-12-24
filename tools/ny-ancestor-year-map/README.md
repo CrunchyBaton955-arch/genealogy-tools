@@ -12,7 +12,7 @@ If you host or change the page, keep that policy line. `build.js` works out the 
 
 The example family in the page is invented.
 
-## Three views
+## Four views
 
 - **Map**: one year at a time.
 - **All years**: every New York place on record at once, for the ancestors, one side of the family or everyone. One person's places are numbered in order and joined by arrows.
