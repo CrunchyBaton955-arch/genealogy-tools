@@ -144,8 +144,8 @@ const swatch = kind => `<svg width="26" height="20" aria-hidden="true">${mark(ki
 const layerOn = displayKit.layers($('layers'), [
   ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
   ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
-  ['relief', 'Hills and valleys', 1, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
-  ['ptree', 'Every place in your file', 1, swatch('own')], ['seats', 'County seats', 1, swatch('seat')], ...[3, 2, 1, 0].map(c => ['c' + c, SIZES[c], +(c > 1), swatch('c' + c)]),
+  ['relief', 'Hills and valleys', 0, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
+  ['ptree', 'Every place in your file', 1, swatch('own')], ['seats', 'County seats', 1, swatch('seat')], ...[3, 2, 1, 0].map(c => ['c' + c, SIZES[c], 1, swatch('c' + c)]),
 ], { own: 'ny-year-map', onChange: () => draw() });
 document.querySelectorAll('[data-mark]').forEach(e => { e.insertAdjacentHTML('afterbegin', swatch(e.dataset.mark)); });
 /* How wide the chosen typeface runs, so map labels never overlap. */
@@ -293,9 +293,10 @@ function controls() {
 }
 const near = (a, b) => { const d = Math.hypot(a.x - b.x, a.y - b.y); return d < 20 || a.n === b.n && d < 160; }; // under 1 km apart, or one name within 8 km
 /* Places by size in the chosen year. The census leaves most villages out before 1870, so a gazetteer of 1860 fills in from 1855. */
+// Kept in the order of the data file, largest first, so where names collide the bigger place wins
 function sized() {
   const last = Math.min(22, Math.floor((year - 1790) / 10)); if (last < 0) return [];
-  return D.cities.map(([n, x, y, s, g]) => ({ n: Z.called(n, year), x, y, c: +s[last] || (year > 1854 && year < 1870 ? g : undefined) })).filter(p => p.c !== undefined).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n));
+  return D.cities.map(([n, x, y, s, g]) => ({ n: Z.called(n, year), x, y, c: +s[last] || (year > 1854 && year < 1870 ? g : undefined) })).filter(p => p.c !== undefined).sort((a, b) => b.c - a.c);
 }
 function seatsNow() {
   const on = new Set(act.map(i => D.cv[i][0])), o = [];
@@ -321,7 +322,8 @@ function towns() {
       o.push(mark(kind, x, y) + (star ? mark('seat', x + side * (r + 8.5), y) : '') + `<text class="tn${p.own ? ' t' : ''}" x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="${a}">${esc(p.n)}</text>`); break;
     }
   };
-  others.filter(p => p.c === 3).forEach(put); own.forEach(put); [...others.filter(p => p.c < 3 && isSeat(p)), ...onlySeats].forEach(put); labels(taken); others.filter(p => p.c < 3 && !isSeat(p)).forEach(put);
+  // Cities first, largest to smallest, whether or not the file names them; then the rest of the file's places
+  const big = cities.filter(p => p.c === 3 && layerOn('c3')).map(p => own.find(q => near(p, q)) || p); new Set([...big, ...own]).forEach(put); [...others.filter(p => p.c < 3 && isSeat(p)), ...onlySeats].forEach(put); labels(taken); others.filter(p => p.c < 3 && !isSeat(p)).forEach(put);
   $('towns').innerHTML = o.join('');
   // How many places each switch holds this year, so a switch that adds nothing says why
   for (const [id, n] of [['c0', 0], ['c1', 1], ['c2', 2], ['c3', 3]].map(([id, c]) => [id, cities.filter(p => p.c === c).length]).concat([['seats', seats.length]])) {
@@ -334,7 +336,7 @@ const glide = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'au
 function placeList() {
   const cities = sized(), seats = seatsNow(), row = (h, a) => a.length ? `<h3>${h}</h3><p>${a.map(esc).join(', ')}</p>` : '';
   $('plh').textContent = `Cities, villages and county seats in ${year}`;
-  $('plb').innerHTML = [3, 2, 1, 0].map(c => row(SIZES[c], cities.filter(p => p.c === c).map(p => p.n))).join('') + row('County seats', seats.map(p => `${p.n} (${p.of.map(c => nameIn(c, year)).join(', ')})`).sort()) +
+  $('plb').innerHTML = [3, 2, 1, 0].map(c => row(SIZES[c], cities.filter(p => p.c === c).map(p => p.n).sort((a, b) => a.localeCompare(b)))).join('') + row('County seats', seats.map(p => `${p.n} (${p.of.map(c => nameIn(c, year)).join(', ')})`).sort()) +
     `<p class="none">${year < 1790 ? 'There are no sizes before the first census, in 1790.' : year < 1855 ? 'The census counted few villages separately before 1870, so a place missing here may still have been a real village or town.' : year < 1870 ? 'Most village sizes for 1855 to 1869 are from a gazetteer of 1860. A place missing here may only lack a count.' : 'Places under 2,500 people are not listed after 1869.'}</p>`;
 }
 const openPin = e => { const g = e.target.closest?.('.pin'); if (!g || moved > 5) return; const s = spots[+g.dataset.i]; sel = [...s.keys][0]; cap(s); list(); pins(); };

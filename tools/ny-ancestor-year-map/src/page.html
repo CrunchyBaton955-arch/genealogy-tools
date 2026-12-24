@@ -43,7 +43,7 @@ input,select{border:1.5px solid var(--soft);background:var(--bg);padding:8px 12p
 #map svg.in{touch-action:none}#map svg.drag{cursor:grabbing}
 .pad{position:absolute;right:10px;top:10px;display:grid;grid-template-columns:repeat(3,44px);gap:4px}
 .pad button{padding:0;background:var(--bg);border-color:var(--soft);font-size:1.25rem;line-height:1}
-.stamp{position:absolute;left:12px;top:10px;font:700 clamp(1.875rem,5vw,3.375rem)/1 var(--head);pointer-events:none;text-shadow:0 0 6px var(--halo),0 0 3px var(--halo)}
+.stamp{position:absolute;left:12px;top:10px;font:700 clamp(1.875rem,5vw,3.375rem)/1 var(--head);pointer-events:none;max-width:calc(100% - 175px);text-shadow:0 0 6px var(--halo),0 0 3px var(--halo)}
 .stamp small{display:block;font:600 0.875rem/1.4 var(--body);margin-top:4px;max-width:20em}
 #cap{position:absolute;left:10px;right:10px;bottom:10px;background:var(--bg);border:1.5px solid var(--ink);border-radius:6px;padding:10px 48px 10px 14px;font-size:0.9375rem;max-height:42%;overflow:auto;max-width:560px}
 #svg .relief{mix-blend-mode:hard-light;pointer-events:none}#cap h3{margin:0}#cap p{margin:5px 0 0}#cap .q{color:var(--soft)}#cap summary{cursor:pointer;min-height:32px;padding-top:6px;font-weight:600}#cap table{border-collapse:collapse}#cap details>div{columns:9rem 2}#cap th,#cap td{padding:2px 14px 2px 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:400}#cap tr.on>*{font-weight:700}#cty path{cursor:pointer;pointer-events:all}#cty path:hover{filter:brightness(.95)}#cty path.on{stroke:var(--pin);stroke-width:3}#cap[hidden]{display:none}#cap button{position:absolute;right:4px;top:4px;border:0;padding:0;width:40px;min-height:40px}
