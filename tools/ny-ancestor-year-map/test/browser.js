@@ -58,7 +58,8 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
     await p.click('[data-m=home]'); const names = () => p.$$eval('#towns text', a => a.map(e => e.textContent));
     await year(1900); let n = await names(); for (const c of ['Rochester', 'Syracuse', 'Utica', 'Albany']) assert.ok(n.includes(c), c + ' is missing in 1900');
     for (const id of ['c3', 'c2', 'c1']) { const before = (await names()).join(); await p.click(`[data-layer=${id}]`); assert.notEqual((await names()).join(), before, id + ' switch does nothing'); await p.click(`[data-layer=${id}]`); }
-    await year(1780); n = await names(); assert.ok(!n.includes('Schenectady'), 'a city is sized before the first census'); await year(1838);
+    assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /12 in 1900/);
+    await year(1780); n = await names(); assert.match(await p.$eval('[data-layer=c3]', e => e.parentNode.textContent), /none in 1780/); assert.ok(!n.includes('Schenectady'), 'a city is sized before the first census'); await year(1838);
     await p.click('[data-layer=lakes]'); await p.click('#laybox summary');
 
     // Timeline: a year opens the map; a relationship opens that branch in the tree, oldest at the top

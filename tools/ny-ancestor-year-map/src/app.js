@@ -137,7 +137,7 @@ const layerOn = displayKit.layers($('layers'), [
   ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
   ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
   ['relief', 'Hills and valleys', 1, '<svg width="26" height="14"><path d="M1 13L8 3L12 8L17 1L25 13Z" fill="var(--soft)"/></svg>'], ['clines', 'County lines', 1, line('var(--cty)', 1.4)], ['ccolors', 'County colors', 1, '<svg width="26" height="14"><path d="M1 1H13V13H1z" fill="var(--w1)"/><path d="M13 1H25V13H13z" fill="var(--w2)"/></svg>'], ['cnames', 'County names', 1], ['pnames', 'Names beside pins', 1],
-  ['ptree', 'Every place in your file', 1, townDot(3.5, ' t')], ['c3', 'Cities of 25,000 or more', 1, townDot(5)], ['c2', 'Places of 5,000 to 25,000', 1, townDot(3.8)], ['c1', 'Places of 2,500 to 5,000', 0, townDot(2.6)],
+  ['ptree', 'Every place in your file', 1, townDot(3.5, ' t')], ['c3', 'Cities, 25,000 and up', 1, townDot(5)], ['c2', 'Places, 5,000 to 25,000', 1, townDot(3.8)], ['c1', 'Places, 2,500 to 5,000', 0, townDot(2.6)],
 ], { own: 'ny-year-map', onChange: () => draw() });
 /* How wide the chosen typeface runs, so map labels never overlap. */
 let zs = 1, wide = .56; const ctx = document.createElement('canvas').getContext('2d'), RULER = 'Montgomery Schenectady St. Lawrence';
@@ -299,6 +299,11 @@ function towns() {
   };
   others.filter(p => p.c === 3).forEach(put); own.forEach(put); labels(taken); others.filter(p => p.c < 3).forEach(put);
   $('towns').innerHTML = o.join('');
+  // How many places each size group holds this year, so a switch that adds nothing says why
+  for (const c of [1, 2, 3]) {
+    const l = document.querySelector(`[data-layer=c${c}]`).parentNode, n = l.querySelector('.n') || l.appendChild(Object.assign(document.createElement('span'), { className: 'n' }));
+    n.innerHTML = `${cities.filter(p => p.c === c).length || 'none'}<span> in ${year}</span>`;
+  }
 }
 const openPin = e => { const g = e.target.closest?.('.pin'); if (!g || moved > 5) return; const s = spots[+g.dataset.i]; sel = [...s.keys][0]; cap(s); list(); pins(); };
 $('pins').onclick = openPin; $('pins').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPin(e); } };
