@@ -71,7 +71,7 @@ html = put(html, '/*FONTS*/', [
   ...[['Besley', 'besley'], ['Libre Franklin', 'libre-franklin'], ['Lexend', 'lexend']].map(([n, f]) => font(n + ' Variable', '100 900', `@fontsource-variable/${f}/files/${f}-latin-wght-normal.woff2`)),
   ...[['Atkinson Hyperlegible', 'atkinson-hyperlegible'], ['OpenDyslexic', 'opendyslexic']].flatMap(([n, f]) => [400, 700].map(w => font(n, w, `@fontsource/${f}/files/${f}-latin-${w}-normal.woff2`))),
 ].join('\n'));
-html = put(html, '/*VERSION*/', JSON.parse(read('package.json')).version + ', ' + RELEASED);
+const { version } = JSON.parse(read('package.json')); html = put(put(html, '/*VERSION*/', version + ', ' + RELEASED), '/*NUMBER*/', version);
 // The policy line lists the fingerprint of each script below, so the browser runs these and nothing else:
 // not a script a web host adds on the way out, and not one inside a --header or --footer file.
 const scripts = { KIT: read('../../shared/display-kit/display.js'), CORE: read('src/core.js'), APP: read('src/app.js') };
@@ -83,10 +83,11 @@ html = put(html, '/*APP*/', scripts.APP);
 
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 const write = (name, text) => { fs.writeFileSync(path.join(__dirname, 'dist', name), text); console.log(`dist/${name}  ${(text.length / 1e6).toFixed(2)} MB`); };
-write('index.html', html);
+write('index.html', html.replace('<!--CONTACT-->', ''));
 
-const header = arg('--header'), footer = arg('--footer');
-if (header || footer) {
+// --contact: a sentence for people who would rather not use GitHub
+const header = arg('--header'), footer = arg('--footer'), contact = arg('--contact');
+if (header || footer || contact) {
   const part = f => f ? fs.readFileSync(f, 'utf8').trim() : '';
-  write('site.html', put(put(html, '<body>', '<body>' + part(header)), '</main>\n', '</main>' + part(footer) + '\n'));
+  write('site.html', put(put(put(html, '<!--CONTACT-->', part(contact) && ' ' + part(contact)), '<body>', '<body>' + part(header)), '</main>\n', '</main>' + part(footer) + '\n'));
 }

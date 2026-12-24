@@ -1,0 +1,22 @@
+name: I am using a tool
+description: Optional. Say how you use it, so I know it is useful.
+title: "Using it: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Please do not attach a family tree file or name living people."
+  - type: textarea
+    id: use
+    attributes:
+      label: How are you using it?
+      description: For example your own research, a class, a society, a library, or a copy on your own site.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: A link, if there is one
+  - type: textarea
+    id: better
+    attributes:
+      label: What would make it more useful?

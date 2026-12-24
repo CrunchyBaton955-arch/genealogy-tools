@@ -1,0 +1,25 @@
+name: Something on the map is wrong
+description: A date, place, county seat, population or line that does not match the record.
+title: "Correction: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Please do not attach a family tree file or name living people."
+  - type: input
+    id: where
+    attributes:
+      label: Which place and year?
+      placeholder: Fulton County, 1838
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What does it show, and what should it show?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A book, record or link. If you are not sure, say so.

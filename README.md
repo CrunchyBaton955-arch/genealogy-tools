@@ -15,6 +15,8 @@ Each tool has its own folder under `tools/`, with its own README, build, tests a
 - **No real family trees, ever.** Not as samples, test files, screenshots or issue attachments. Examples are invented. `.gitignore` blocks the usual tree file types, but check what you add.
 - A tool that reads a tree must not send it anywhere, and should have a test that proves it.
 
-## Licence
+## Use, license and contributions
 
-The code is MIT. **Map data is not covered by MIT** and has its own terms in each tool's `data/LICENSE.md`. See [LICENSE.md](LICENSE.md).
+Free for personal, academic and other noncommercial use, with no need to ask. The code is under the PolyForm Noncommercial license; map data has its own terms in each tool's `data/LICENSE.md`. See [LICENSE.md](LICENSE.md).
+
+Ideas, corrections and help are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). If you use a tool, [I would like to hear about it](https://github.com/CrunchyBaton955-arch/genealogy-tools/issues/new?template=using-it.yml), but you do not have to tell me.

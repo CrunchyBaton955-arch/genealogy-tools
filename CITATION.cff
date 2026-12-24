@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use this in published work, please cite it, and credit the map sources listed at the foot of the page.
+title: NY ancestors by year
+type: software
+authors:
+  - family-names: DeGaro
+    given-names: Scott
+    alias: CrunchyBaton955-arch
+version: 0.5.5
+date-released: 2026-12-24
+repository-code: https://github.com/CrunchyBaton955-arch/genealogy-tools
+license: PolyForm-Noncommercial-1.0.0
