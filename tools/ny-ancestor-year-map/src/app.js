@@ -134,11 +134,11 @@ $('water').innerHTML = D.water.map(([y, b, s], i) => `<path class="wb" data-l="$
 const line = (c, w, x = '') => `<svg width="26" height="10"><path d="M0 5H26" stroke="${c}" stroke-width="${w}"/>${x}</svg>`, block = (f, x = '') => `<svg width="26" height="14"><rect x="1" y="1" width="24" height="12" rx="3" fill="${f}" stroke="var(--sealine)" ${x}/></svg>`;
 /* Marks for named places. Each kind has its own shape as well as its own color; circles are kept for the visitor's own places. */
 const MARK = {
-  c3: { r: 6, d: 'M-5 -5H5V5H-5Z' }, c2: { r: 6, d: 'M0 -6L6 4.6H-6Z' }, c1: { r: 5.5, d: 'M0 -5.5L5.5 0L0 5.5L-5.5 0Z' }, c0: { r: 4.5, d: 'M-1.4 -4.5H1.4V-1.4H4.5V1.4H1.4V4.5H-1.4V1.4H-4.5V-1.4H-1.4Z' },
+  c3: { r: 6, d: 'M-5 -5H5V5H-5Z' }, c2: { r: 8, d: 'M0 -7.6L7.8 5.8H-7.8Z' }, c1: { r: 7, d: 'M0 -6.8L6.8 0L0 6.8L-6.8 0Z' }, c0: { r: 5.5, d: 'M-1.8 -5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z' },
   own: { r: 4, d: 'M-3.6 0A3.6 3.6 0 1 0 3.6 0A3.6 3.6 0 1 0 -3.6 0Z' }, seat: { r: 7, d: 'M0 -7L1.9 -2.4L6.7 -2.2L2.9 .9L4.1 5.7L0 3L-4.1 5.7L-2.9 .9L-6.7 -2.2L-1.9 -2.4Z' }
 };
 const mark = (kind, x, y, z = 1) => `<path class="m ${kind}" d="${MARK[kind].d}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})${z === 1 ? '' : ` scale(${z.toFixed(2)})`}"/>`;
-const swatch = kind => `<svg width="26" height="16" aria-hidden="true">${mark(kind, 13, 8)}</svg>`, SIZES = ['Villages, 500 to 2,500', 'Places, 2,500 to 5,000', 'Places, 5,000 to 25,000', 'Cities, 25,000 and up'];
+const swatch = kind => `<svg width="26" height="20" aria-hidden="true">${mark(kind, 13, 10)}</svg>`, SIZES = ['Villages, 500 to 2,500', 'Places, 2,500 to 5,000', 'Places, 5,000 to 25,000', 'Cities, 25,000 and up'];
 const layerOn = displayKit.layers($('layers'), [
   ['lakes', 'Lakes and ponds', 1, block('var(--sea)')], ['rivers', 'Rivers', 1, line('var(--sealine)', 2)], ['dry', 'Reservoirs not built yet', 1, block('none', 'stroke-dasharray="3 3"')],
   ['canals', 'Canals', 1, line('var(--canal)', 3)], ['rail', 'Railroads', 1, line('var(--ink)', 1.6, '<path d="M0 5H26" stroke="var(--ink)" stroke-width="7" stroke-dasharray="1.5 5"/>')], ['roads', 'Today\'s highways', 0, line('var(--road)', 2.4)],
@@ -313,10 +313,10 @@ function towns() {
     const g = p.c ?? cities.find(q => near(p, q) && layerOn('c' + q.c))?.c, kind = g !== undefined ? 'c' + g : p.own ? 'own' : 'seat', star = kind !== 'seat' && isSeat(p);
     const r = MARK[kind].r, s = [12, 12, 12.5, 14][g || 0] * zs, w = p.n.length * s * wide, d = r + 4;
     for (const [lx, ly, a, side] of [[x + d, y + s * .35, 'start', 1], [x - d, y + s * .35, 'end', -1], [x, y - d, 'middle', 1], [x, y + d + s * .8, 'middle', 1], ...(star ? [[x, y - d, 'middle', -1], [x, y + d + s * .8, 'middle', -1]] : [])]) {
-      const e = star ? 14 : 0, tx = a === 'middle' ? lx : lx + side * e, l = a === 'start' ? tx : a === 'end' ? tx - w : tx - w / 2, b = [l, ly - s * .85, l + w, ly + s * .25];
+      const e = star ? 15 : 0, tx = a === 'middle' ? lx : lx + side * e, l = a === 'start' ? tx : a === 'end' ? tx - w : tx - w / 2, b = [l, ly - s * .85, l + w, ly + s * .25];
       const dot = [x - r - (side < 0 ? e : 0), y - r, x + r + (side > 0 ? e : 0), y + r]; if (!free(dot) || !free(b)) continue;
       taken.push(b, dot);
-      o.push(mark(kind, x, y) + (star ? mark('seat', x + side * (r + 7.5), y) : '') + `<text class="tn${p.own ? ' t' : ''}" x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="${a}">${esc(p.n)}</text>`); break;
+      o.push(mark(kind, x, y) + (star ? mark('seat', x + side * (r + 8.5), y) : '') + `<text class="tn${p.own ? ' t' : ''}" x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="${a}">${esc(p.n)}</text>`); break;
     }
   };
   others.filter(p => p.c === 3).forEach(put); own.forEach(put); [...others.filter(p => p.c < 3 && isSeat(p)), ...onlySeats].forEach(put); labels(taken); others.filter(p => p.c < 3 && !isSeat(p)).forEach(put);
