@@ -26,7 +26,7 @@ Click a county, or pick it from the list, for that county in the chosen year: wh
 
 ## Display choices
 
-"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, hill shading, county lines, county colors, county names and the names beside pins. Four more switches name places without a pin: every place in the visitor's file, cities of 25,000 or more, places of 5,000 to 25,000, and places of 2,500 to 5,000. Highways and the smallest group start off. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
+"Map layers" on the map switches lakes, rivers, unbuilt reservoirs, canals, railroads, today's highways, hill shading, county lines, county colors, county names and the names beside pins. Six more switches name places without a pin: every place in the visitor's file, county seats, and four sizes of city, place and village. Highways and the two smallest sizes start off. Every kind of place has its own shape as well as its own color, and the same places are listed as text below the map. "Text and colors" sets the typeface, size, weight and color theme. Both come from the [display kit](../../shared/display-kit/), which every tool here should use.
 
 ## Build
 

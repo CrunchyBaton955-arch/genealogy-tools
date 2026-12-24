@@ -36,6 +36,27 @@ D.cities = JSON.parse(read(dir + '/cities.json'));
 // Places that changed their name: [name now, county, old name, first year of the old name, first year of the new one]
 D.was = JSON.parse(read(dir + '/oldnames.json')).map(o => [o.now, o.county, o.was, o.from, o.to]);
 
+// Village counts from the gazetteer of 1860, for the years before the census counted most villages on their own
+const places = D.gaz.split('\n').map(l => l.split('|')).map(([n, c, x, y, k, h]) => ({ n, c, x: +x, y: +y, k, was: D.hist[+h] }));
+const group = n => [2500, 5000, 25000].filter(v => n >= v).length;
+for (const v of JSON.parse(read(dir + '/villages.json'))) {
+  let row = D.cities.find(c => c[0] === v.n);
+  if (!row) { const same = places.filter(p => p.n === v.n && p.c === v.county), p = same.find(p => p.k === 'c') || same[0]; D.cities.push(row = [v.n, p.x, p.y, '0'.repeat(23)]); }
+  row[4] = group(v.pop);
+}
+
+// County seats on the map: [county, first year, last year, name, x, y]. A seat with no point in the place list is left off.
+D.seats = [];
+for (const id in counties) (counties[id].seats || []).forEach(([from, text], i, all) => {
+  if (/^(none|no official)/.test(text)) return;
+  for (const part of text.replace(/\([^)]*\)/g, '').replace(/,? (with|in turn|in dispute|in North).*$/, '').split(/ and |, /)) {
+    const name = part.trim().replace(/^New York City$/, 'New York'), renamed = new RegExp(name + ' \\(now ([^)]*)\\)').exec(text), old = /\(then ([^)]*)\)/.exec(text);
+    const find = n => { const a = places.filter(p => p.n === n && (p.c === id || p.was.includes(id))); return a.find(p => p.k === 'c') || a[0]; };
+    const p = find(name) || renamed && find(renamed[1]);
+    if (p) D.seats.push([id, from, all[i + 1] ? all[i + 1][0] : 9999, old ? old[1] : name, p.x, p.y]); else if (process.argv.includes('--verbose')) console.log('no point for the seat', id, from, text);
+  }
+});
+
 // Hill shading: one grey picture and where it sits on the map
 D.relief = { ...JSON.parse(read(dir + '/relief.json')), src: 'data:image/webp;base64,' + fs.readFileSync(path.resolve(__dirname, dir, 'relief.webp')).toString('base64') };
 
