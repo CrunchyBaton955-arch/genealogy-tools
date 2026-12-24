@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const Y0 = 1683, Y1 = core.NOW, RES = { 1898: 'Indian Lake', 1906: 'New Croton', 1912: 'Delta', 1915: 'Ashokan and Hinckley', 1917: 'Kensico', 1925: 'Stillwater', 1926: 'Schoharie', 1930: 'Great Sacandaga', 1950: 'Rondout', 1954: 'Neversink', 1955: 'Pepacton', 1964: 'Cannonsville', 1965: 'Allegheny' };
 $('resl').textContent = Object.entries(RES).map(([y, n]) => `${n} (${y})`).join(', ');
 $('year').max = $('slide').max = Y1;
-let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [], view1 = 'map', focus = null, branch = null;
+let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [], view1 = 'map', focus = null, branch = null, solo = null, kept = 1838, side = {};
 
 /* An invented family, so the page opens working. id, name, sex, child-of-family, events */
 const demoTree = () => {
@@ -50,7 +50,7 @@ function use(text, isDemo) {
   const t = core.parse(text); if (!t.P.length) throw Error('No people were found in that file.');
   // Nothing of the last file stays: not its places in the cache, nor its people in the hidden tabs
   Z.forget(); tdata = null; closeCounty(); for (const i of ['tl', 'ti', 'bars', 'tsum', 'trel', 'cap']) $(i).textContent = '';
-  T = t; demo = isDemo; fixes = new Map(); more.clear(); sel = null; focus = null;
+  T = t; demo = isDemo; fixes = new Map(); more.clear(); sel = null; focus = solo = null;
   root = T.P[0];
   if (core.ancestors(root, 'all').size < 3) { let best = 0; for (const p of T.P.slice(0, 5000)) { const n = core.ancestors(p, 'all').size; if (n > best) best = n, root = p; } }
   $('linkbox').hidden = !T.odd; $('links').value = 'all'; $('set').value = 'anc'; $('living').checked = false;
@@ -62,18 +62,20 @@ function use(text, isDemo) {
 }
 const suggest = () => { $('people').innerHTML = T.P.filter(shown).slice(0, 4000).map(p => `<option value="${esc(tag(p))}">`).join(''); };
 const tag = p => !shown(p) ? `Living person · ${p.id}` : `${p.n}${p.b || p.d ? ` (${p.b ? p.b.a : ''}–${p.d ? p.d.b : ''})` : ''} · ${p.id}`;
-const people = () => $('set').value === 'all' ? T.P : T.P.filter(p => (branch && $('set').value === 'branch' ? branch : anc).has(p));
+const people = () => { const v = $('set').value, s = v === 'branch' && branch || side[v] || anc; return v === 'all' ? T.P : T.P.filter(p => s.has(p)); };
 const nameOf = p => shown(p) ? p.n : 'Living person';
 const shown = p => $('living').checked || !p.living;
 const rs = (s, y) => fixes.get(s) || Z.resolve(s, y);
 const onMap = r => r.k === 'pt' || r.k === 'co';
 function regroup() {
   const mode = $('links').value; anc = core.ancestors(root, mode);
+  side = { pat: new Set(), mat: new Set() }; for (const x of core.parents(root, mode)) { const s = side[{ M: 'pat', F: 'mat' }[x.p.sex]]; if (s) for (const p of core.ancestors(x.p, mode).keys()) if (p !== root) s.add(p); }
+  for (const i of ['pat', 'mat']) { $('set-' + i).hidden = $('set-' + i).disabled = !side[i].size; if (!side[i].size && $('set').value === i) $('set').value = 'anc'; }
   // A branch: the line between the starting person and the chosen one, and everyone above the chosen one
   const b = focus && focus !== root, kn = b && core.kin(root, focus, mode);
   branch = b ? new Set([...(kn ? [...kn.up, ...kn.down] : []), ...core.ancestors(focus, mode).keys()]) : null;
   $('setb').hidden = $('setb').disabled = !b; $('setb').textContent = b ? `Branch of ${nameOf(focus)}` : 'Branch'; if (!b && $('set').value === 'branch') $('set').value = 'anc';
-  $('root').value = tag(root); $('focus').value = tag(focus || root);
+  $('root').value = tag(root); $('focus').value = tag(focus || root); $('solo').value = solo ? tag(solo) : '';
   const s = new Set(); for (const p of people()) if (shown(p)) for (const e of p.ev) if (e.pl && e.d.ex && onMap(rs(e.pl, e.d.a))) s.add(e.d.a);
   recYears = [...s].filter(y => y >= Y0).sort((a, b) => a - b); fileSpots = placesInFile();
 }
@@ -97,19 +99,20 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer?.files[0]); });
 
 /* ---------- controls ---------- */
-function setYear(y) { year = Math.max(Y0, Math.min(Y1, Math.round(y) || year)); $('year').value = $('slide').value = year; limit = {}; draw(); }
+// The All years tab draws today's map, and keeps the chosen year for the way back
+function setYear(y) { const n = Math.max(Y0, Math.min(Y1, Math.round(y) || year)); if (view1 === 'all') { kept = n; year = Y1; } else year = n; $('year').value = $('slide').value = n; limit = {}; draw(); }
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setYear(year + +b.dataset.s));
 $('year').onchange = e => setYear(+e.target.value); $('year').onkeydown = e => { if (e.key === 'Enter') setYear(+e.target.value); };
 let raf = 0; $('slide').oninput = e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setYear(+e.target.value)); };
 $('prevr').onclick = () => { const y = recYears.filter(y => y < year).at(-1); if (y) setYear(y); };
 $('nextr').onclick = () => { const y = recYears.find(y => y > year); if (y) setYear(y); };
 const find = s => { const v = s.trim(), k = core.norm(v); return T.P.find(p => tag(p) === v) || (k && T.P.find(p => core.norm(p.n) === k)) || (k && T.P.find(p => core.norm(p.n).includes(k))) || null; };
-$('root').onfocus = $('focus').onfocus = e => e.target.select();
+$('root').onfocus = $('focus').onfocus = $('solo').onfocus = e => e.target.select();
 $('root').onchange = e => {
   const p = find(e.target.value);
-  if (p) { root = p; focus = null; $('set').value = 'anc'; sel = null; } regroup(); draw();
+  if (p) { root = p; focus = solo = null; $('set').value = 'anc'; sel = null; } regroup(); draw();
 };
-for (const i of ['set', 'links', 'living']) $(i).onchange = () => { sel = null; if (i === 'living') suggest(); regroup(); draw(); };
+for (const i of ['set', 'links', 'living']) $(i).onchange = () => { sel = null; $('cap').hidden = true; if (i === 'living') suggest(); if (i === 'set' && solo) return follow(null); regroup(); draw(); };
 
 /* ---------- map geometry ---------- */
 const NS = 'http://www.w3.org/2000/svg', svg = $('svg');
@@ -129,7 +132,7 @@ const born = {}; D.cv.forEach(v => { if (!born[v[0]] || v[2] < born[v[0]]) born[
 const ended = {}; D.cv.forEach(v => { ended[v[0]] = Math.max(ended[v[0]] || 0, v[3]); });
 const nameIn = (id, Y) => { const k = Y * 1e4 + 1231, v = D.cv.find(v => v[0] === id && v[2] <= k && k <= v[3]); return v ? v[1] : Z.cname.get(id); };
 svg.innerHTML = `<g id="base" class="base"><path d="${D.land}" fill="var(--land)" fill-rule="evenodd"/><path d="${D.states}" fill="none" stroke="var(--soft)" stroke-width="1" opacity=".6"/><g id="cty"></g><image id="relief" class="relief" x="${D.relief.x}" y="${D.relief.y}" width="${D.relief.w}" height="${D.relief.h}" preserveAspectRatio="none" href="${D.relief.src}"/>
-<path id="riv" d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="var(--canal)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="roads" fill="none" stroke="var(--road)" stroke-linejoin="round"><path d="${D.roads[0]}" stroke-width="2"/><path d="${D.roads[1]}" stroke-width="1.1"/></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="towns"></g><g id="pins"></g>`;
+<path id="riv" d="${D.rivers}" fill="none" stroke="var(--sealine)" stroke-width="1" opacity=".8"/><g id="water"></g><g id="canal" fill="none" stroke="var(--canal)" stroke-width="2.6" stroke-linejoin="round"></g><g id="rail" fill="none" stroke="var(--ink)"></g><g id="roads" fill="none" stroke="var(--road)" stroke-linejoin="round"><path d="${D.roads[0]}" stroke-width="2"/><path d="${D.roads[1]}" stroke-width="1.1"/></g><g id="lines" fill="none"></g></g><g id="labels"></g><g id="towns"></g><g id="path"></g><g id="pins"></g>`;
 $('water').innerHTML = D.water.map(([y, b, s], i) => `<path class="wb" data-l="${i === 1 ? 'rivers' : 'lakes'}" data-y="${y}" d="${b}" fill-rule="evenodd"/>` + (s ? `<path class="ws" data-l="${i === 1 ? 'rivers' : 'lakes'}" fill="var(--sea)" d="${s}" fill-rule="evenodd"/>` : '')).join('');
 
 /* ---------- layers and reading settings (shared/display-kit/display.js) ---------- */
@@ -237,7 +240,7 @@ function compute() {
 }
 function draw() {
   if (view1 === 'time') timeline(); if (view1 === 'tree') tree();
-  res = compute(); filePlaces = fileSpots.map(g => ({ n: Z.called(g.n, year), x: g.x, y: g.y, own: 1 })); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
+  const whole = view1 === 'all'; res = whole ? everywhere() : compute(); filePlaces = whole ? [] : fileSpots.map(g => ({ n: Z.called(g.n, year), x: g.x, y: g.y, own: 1 })); act = active(year); busy = new Set(res.map.map(o => o.county ? o.key.slice(1) : o.then));
   if (sel && !res.map.some(o => o.key === sel)) sel = null;
   $('cty').innerHTML = act.map(i => { const id = D.cv[i][0], nc = /^nca/.test(id); return `<path data-c="${id}" d="${pathOf(i)}" fill="${nc || !layerOn('ccolors') ? 'none' : `var(--w${D.col[id]})`}" fill-opacity="${busy.has(id) ? 1 : .55}" stroke="${layerOn('clines') ? 'var(--cty)' : 'none'}" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd"/>`; }).join('');
   svg.querySelectorAll('.wb').forEach(e => {
@@ -250,8 +253,14 @@ function draw() {
   $('sy').textContent = year;
   const n = new Set(res.map.map(o => o.p)).size;
   $('ss').textContent = n ? `${n} ${$('set').value === 'all' ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'ancestor' : 'ancestors')} in New York${demo ? ', from an invented example tree' : ''}` : 'Nobody to place in New York this year';
+  if (whole) {
+    const ys = res.map.flatMap(o => o.ys), at = new Set(res.map.map(o => o.key)).size, pl = `${at} ${at === 1 ? 'place' : 'places'}`, when = ys.length ? `, ${years(ys)}` : '';
+    $('sy').textContent = 'All years'; $('ss').textContent = (solo ? `${nameOf(solo)}: ${at ? pl + when : 'no New York place to show'}` : at ? `${n} ${n === 1 ? 'person' : 'people'} in ${pl}${when}` : 'Nobody to place in New York') + (demo ? ', from an invented example tree' : '');
+  }
+  svg.setAttribute('aria-label', whole ? 'Map of New York State with places from every year' : 'Map of New York State in the chosen year');
+  $('copy').textContent = whole ? 'Copy these places as text' : 'Copy this year as text';
   $('prevr').disabled = !recYears.some(y => y < year); $('nextr').disabled = !recYears.some(y => y > year);
-  document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg); });
+  document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg) || whole && ['ptree', 'rail', 'dry'].includes(e.dataset.leg); });
   list(); facts(); placeList(); view(); pickList(); if (county) countyBox();
 }
 /* County names give way to pins and large cities: each moves up or down inside its county, or is left out. */
@@ -270,22 +279,24 @@ function labels(used) {
   $('labels').innerHTML = o.join('');
 }
 function pins() {
-  const g = new Map();
-  for (const o of res.map || []) { const q = g.get(o.key) || g.set(o.key, { keys: new Set([o.key]), x: o.x * k + tx, y: o.y * k + ty + (o.county ? 20 : 0), c: o.county, o: [], name: o.name }).get(o.key); q.o.push(o); }
+  // Grouped by place once per draw, so moving the map stays quick in a large file
+  if (!res.places) { const g = new Map(); for (const o of res.map || []) (g.get(o.key) || g.set(o.key, []).get(o.key)).push(o); res.places = [...g.values()].sort((a, b) => b.length - a.length).map(o => ({ o, n: new Set(o.map(o => o.p)).size, rec: o.some(o => o.rec) })); }
   spots = [];
-  for (const q of [...g.values()].sort((a, b) => b.o.length - a.o.length)) {
-    const n = spots.find(s => !s.c === !q.c && Math.hypot(s.x - q.x, s.y - q.y) < 24);
-    if (n) { n.o.push(...q.o); q.keys.forEach(x => n.keys.add(x)); n.more = (n.more || 0) + 1; } else spots.push(q);
+  for (const { o: a, n: count, rec } of res.places) {
+    const o = a[0], q = { keys: new Set([o.key]), x: o.x * k + tx, y: o.y * k + ty + (o.county ? 20 : 0), c: o.county, o: a, n: count, rec, name: o.name }, n = spots.find(s => !s.c === !q.c && Math.hypot(s.x - q.x, s.y - q.y) < 24);
+    if (n) { n.o = n.o.concat(q.o); n.n = 0; n.rec ||= q.rec; q.keys.forEach(x => n.keys.add(x)); n.more = (n.more || 0) + 1; } else spots.push(q);
   }
   const box = [], out = [];
-  for (const s of spots) { const n = s.o.length, r = n > 1 ? (11 + Math.min(6, n / 4)) * zs : 8; s.r = r; box.push([s.x - r, s.y - r, s.x + r, s.y + r]); }
+  const trail = view1 === 'all' && solo;
+  // s.w is half the width: a mark with several stop numbers is longer than it is high
+  for (const s of spots) { const n = s.n ||= new Set(s.o.map(o => o.p)).size, r = (s.t = trail ? stopsAt(s) : n > 1 ? '' + n : '') ? (trail ? 11 : Math.max(11 + Math.min(6, n / 4), s.t.length * 3.7 + 4)) * zs : 8; s.w = trail && s.t.length > 2 ? (s.t.length * 3.4 + 6) * zs : r; s.r = r; box.push([s.x - s.w, s.y - r, s.x + s.w, s.y + r]); }
   spots.forEach((s, i) => {
     if (s.x < -30 || s.y < -30 || s.x > W + 30 || s.y > H + 30) return;
-    const n = s.o.length, r = s.r, rec = s.o.some(o => o.rec), on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
-    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[r + 6, 'start'], [-r - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
-    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${n} ${n === 1 ? 'person' : 'people'}">${s.c ? `<rect x="${s.x - r}" y="${s.y - r}" width="${2 * r}" height="${2 * r}" rx="2"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${n > 1 ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${n}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
+    const n = s.n, r = s.r, rec = s.rec, on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
+    let L = null; if (layerOn('pnames')) for (const [dx, a] of [[s.w + 6, 'start'], [-s.w - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
+    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${trail ? `${s.t ? `stop ${s.t}, ` : ''}${years(s.o.flatMap(o => o.ys))}` : `${n} ${n === 1 ? 'person' : 'people'}`}">${s.c || s.w > r ? `<rect x="${s.x - s.w}" y="${s.y - r}" width="${2 * s.w}" height="${2 * r}" rx="${s.c ? 2 : r}"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${s.t ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${s.t}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
-  $('pins').innerHTML = out.join(''); pinBox = box;
+  $('pins').innerHTML = out.join(''); pinBox = box; $('path').innerHTML = trail ? moves() : '';
 }
 /* Names of places with no pin this year: those in the file, then large cities, county names and smaller places. Each is drawn only where its name fits, so more appear on zooming in. */
 let filePlaces = [], fileSpots = [];
@@ -298,7 +309,7 @@ function placesInFile() {
 // The buttons over the map, measured again only when the map or the text changes size
 let ctl = [], ctlFor = '';
 function controls() {
-  const now = [W, H, zs, wide].join();
+  const now = [W, H, zs, wide, view1 === 'all' && $('ss').textContent].join();
   if (now !== ctlFor) { const m = svg.getBoundingClientRect(); if (!m.width) return ctl; /* another tab is open */ ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
   return ctl;
 }
@@ -316,7 +327,7 @@ function seatsNow() {
 }
 function towns() {
   const o = [], taken = [...pinBox, ...controls()], cities = sized(), seats = seatsNow();
-  const pinned = res.map.filter(o => !o.county).map(o => ({ n: o.name, x: o.x, y: o.y })), own = layerOn('ptree') ? filePlaces : [];
+  const pinned = res.places.map(q => q.o[0]).filter(o => !o.county).map(o => ({ n: o.name, x: o.x, y: o.y })), own = layerOn('ptree') ? filePlaces : [];
   const free = b => b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !taken.some(q => b[0] < q[2] + 3 && b[2] > q[0] - 3 && b[1] < q[3] + 2 && b[3] > q[1] - 2);
   const showSeats = layerOn('seats'), isSeat = p => showSeats && seats.some(q => near(p, q));
   const others = cities.filter(p => layerOn('c' + p.c) && !own.some(q => near(p, q)));
@@ -407,7 +418,7 @@ $('pickc').onchange = e => { if (e.target.value) { openCounty(e.target.value); $
 /* ---------- words ---------- */
 const cty = o => o.then && !/^nca/.test(o.then) ? `${nameIn(o.then, year)} County` : 'outside any New York county';
 const nice = s => s.toLowerCase().replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/g, m => m[0].toUpperCase() + m.slice(1)).replace(/^abt\b/, 'about').replace(/^bef\b/, 'before').replace(/^aft\b/, 'after').replace(/^bet\b/, 'between');
-const basis = o => o.rec ? o.e.l : o.gap <= 0 ? o.e.l + (o.e.d.raw.match(/^\d{4}$/) ? '' : `, ${nice(o.e.d.raw)}`) : `last recorded ${o.e.d.per ? o.e.d.b : o.e.d.a}, ${o.gap} ${o.gap === 1 ? 'year' : 'years'} earlier: ${o.e.l}`;
+const basis = o => o.when ? o.when : o.rec ? o.e.l : o.gap <= 0 ? o.e.l + (o.e.d.raw.match(/^\d{4}$/) ? '' : `, ${nice(o.e.d.raw)}`) : `last recorded ${o.e.d.per ? o.e.d.b : o.e.d.a}, ${o.gap} ${o.gap === 1 ? 'year' : 'years'} earlier: ${o.e.l}`;
 const relLink = (p, t) => ` <button class="rl" data-tree="${p.i}" title="Show this branch in the tree">${esc(t || 'Tree')}</button>`;
 function row(o, pick) {
   let h = `<b>${esc(o.p.n)}</b>${relLink(o.p, o.rel)}<br>`;
@@ -424,6 +435,7 @@ function row(o, pick) {
   return h;
 }
 function list() {
+  if (view1 === 'all') return listAll();
   const sec = (id, t, a, f) => { if (!a.length) return ''; const m = limit[id] || 150; return `<h2>${t} <span>${a.length}</span></h2>` + a.slice(0, m).map(f).join('') + (a.length > m ? `<button data-more="${id}">Show ${Math.min(150, a.length - m)} more</button>` : ''); };
   let h = sec('map', 'On the map', res.map, o => `<div class="p go${sel === o.key ? ' on' : ''}" data-k="${o.key}">${row(o, 1)}</div>`);
   if (!h) h = `<h2>On the map</h2><p class="none">Nobody in this file can be placed in New York in ${year}. ${recYears.length ? `The dated New York records run from ${recYears[0]} to ${recYears.at(-1)}.` : 'The file has no dated New York places this page can read. It covers New York State only.'}</p>`;
@@ -433,6 +445,8 @@ function list() {
   $('who').innerHTML = h;
 }
 function choose(b) {
+  if (b?.dataset.solo) { follow(T.P[b.dataset.solo] || null); $('who').scrollTop = 0; if (W < 900) toView(); $('solo').focus({ preventScroll: true }); return true; }
+  if (b?.dataset.y) { const y = +b.dataset.y; tab('map'); setYear(y); toView(); return true; }
   if (b?.dataset.tree) { openTree(T.P[+b.dataset.tree]); return true; }
   if (!b?.dataset.fix && !b?.dataset.co) return false;
   fixes.set(b.dataset.s, b.dataset.fix ? { k: 'pt', g: Z.G.find(g => g.i === +b.dataset.fix), note: 'Placed by your choice' } : { k: 'co', c: b.dataset.co, note: 'Placed by your choice' }); regroup(); draw(); return true;
@@ -446,6 +460,7 @@ $('who').onclick = e => {
 const day = n => `${n % 100} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.floor(n / 100) % 100 - 1]}`;
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 function facts() {
+  if (view1 === 'all') return factsAll();
   const real = act.filter(i => !/^nca/.test(D.cv[i][0])), f = [], yr = n => Math.floor(n / 1e4);
   $('fh').textContent = `New York in ${year}`;
   f.push(`${new Set(real.map(i => D.cv[i][0])).size} counties, against 62 today.${year < 1777 ? ' New York also claimed what is now Vermont.' : ''}`);
@@ -463,6 +478,7 @@ function facts() {
   $('facts').innerHTML = f.map(t => `<li>${esc(t)}</li>`).join('');
 }
 $('copy').onclick = async e => {
+  if (view1 === 'all') return copyText(e.currentTarget, textAll());
   const st = d => { const t = document.createElement('div'); t.innerHTML = d.replace(/<button class="rl"[^>]*>(.*?)<\/button>/g, (m, x) => x === 'Tree' ? '' : x).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, '\n   '); return '- ' + t.textContent; };
   const s = [`New York in ${year}`, '', 'On the map', ...res.map.map(o => st(row(o))), '', 'Could not be placed', ...res.un.map(o => st(row(o))), '', 'Outside New York', ...res.out.map(o => st(row(o))), '', 'Alive, no place on record yet', ...res.silent.map(o => st(row(o)))].join('\n');
   copyText(e.currentTarget, s);
@@ -470,7 +486,8 @@ $('copy').onclick = async e => {
 async function copyText(b, s) { const t = b.textContent; b.disabled = true; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => { b.textContent = t; b.disabled = false; }, 1800); }
 /* ---------- tabs ---------- */
 function tab(v) {
-  view1 = v;
+  const all = v === 'all'; if (all !== (view1 === 'all')) { if (all) { kept = year; year = Y1; } else year = kept; sel = null; limit = {}; $('who').scrollTop = 0; closeCounty(); }
+  view1 = v; if (all || v === 'map') $('v-map').setAttribute('aria-labelledby', 'tab-' + v);
   for (const e of document.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(v);
   for (const b of document.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === v; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
   size(); draw();
@@ -484,9 +501,9 @@ const toView = () => document.querySelector('.bar').scrollIntoView({ block: 'sta
 /* ---------- timeline: every dated New York record ---------- */
 const isNY = r => onMap(r) || r.k === 'st' || r.k === 'amb' || r.ny;
 const more = new Set();
-function records() {
-  const by = new Map(), in1 = new Set(people().filter(shown)); let hid = 0;
-  for (const p of people()) {
+function records(who = people()) {
+  const by = new Map(), in1 = new Set(who.filter(shown)); let hid = 0;
+  for (const p of who) {
     if (!shown(p)) { if ([...p.ev, ...p.late].some(e => e.pl && isNY(rs(e.pl, e.d.a)))) hid++; continue; }
     const once = new Set();
     for (const e of [...p.ev, ...p.late, ...p.und]) {
@@ -511,12 +528,15 @@ function place(o) {
   if (r.k === 'co') return `<span class="w">${esc(Z.cname.get(r.c))} County</span> <i>town not known</i>`;
   return `<span class="w">"${esc(e.pl)}"</span> <i>${esc(r.why || '')}</i>`;
 }
-function entry(o) {
-  const { e, r, ps } = o, d = e.d && !/^\d{4}$/.test(e.d.raw) ? `, ${esc(nice(e.d.raw))}` : '';
+function said(o) {
+  const { e, r } = o, d = e.d && !/^\d{4}$/.test(e.d.raw) ? `, ${esc(nice(e.d.raw))}` : '';
   const what = e.kid ? `child${shown(e.who) ? ' ' + esc(e.who.n) : ''} born` : esc(e.l);
-  const who = ps.map(p => { const g = anc.get(p); return `<b>${esc(p.n)}</b>${relLink(p, g ? core.rel(g.g, p.sex) : '')}`; }).join(' and ');
   const pick = r.k === 'amb' ? '<br>' + r.cand.map(g => `<button data-fix="${g.i}" data-s="${esc(e.pl)}">${esc(g.n)}, ${esc(Z.cname.get(g.c))} County</button>`).join(' ') + (r.co ? ` <button data-co="${r.co}" data-s="${esc(e.pl)}">${esc(Z.cname.get(r.co))} County, town unknown</button>` : '') : '';
-  return `<div class="te">${who}<br>${what[0].toUpperCase() + what.slice(1)}${d}: ${place(o)}${pick}</div>`;
+  return `${what[0].toUpperCase() + what.slice(1)}${d}: ${place(o)}${pick}`;
+}
+function entry(o) {
+  const who = o.ps.map(p => { const g = anc.get(p); return `<b>${esc(p.n)}</b>${relLink(p, g ? core.rel(g.g, p.sex) : '')}`; }).join(' and ');
+  return `<div class="te">${who}<br>${said(o)}</div>`;
 }
 let tdata = null;
 function timeline() {
@@ -547,6 +567,90 @@ $('copyt').onclick = e => {
   const t = document.createElement('div'), txt = o => { t.innerHTML = entry(o).replace(/<button class="rl"[^>]*>(.*?)<\/button>/g, (m, x) => x === 'Tree' ? '' : `(${x})`).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, '. '); return '- ' + t.textContent.trim(); };
   copyText(e.currentTarget, $('tsum').textContent.replace(' Choose a year to see it on the map.', '') + '\n' + [...tdata.years].map(([y, a]) => `\n${y ?? 'No date given'}\n${a.map(txt).join('\n')}`).join('\n'));
 };
+
+/* ---------- all years: every New York place on record, for a group or one person ---------- */
+const years = ys => { let a = Infinity, b = -Infinity; for (const y of ys) if (y !== null) { if (y < a) a = y; if (y > b) b = y; } if (b < a) return 'no date'; return a === b ? '' + a : `${a} to ${b}`; };
+function everywhere() {
+  const all = records(solo ? [solo] : people()), out = { map: [], un: [], living: all.hid, stops: [], gaps: new Set(), log: [] }, at = new Map(), spotOf = r => {
+    if (r.k === 'pt') return { key: 'p' + r.g.i, x: r.g.x, y: r.g.y, name: r.g.n, now: r.g.c, then: r.g.c };
+    const q = D.cv.filter(v => v[0] === r.c).reduce((a, b) => a[3] > b[3] ? a : b); return { key: 'c' + r.c, x: q[4], y: q[5], county: 1, name: Z.cname.get(r.c) + ' County', now: r.c, then: r.c };
+  };
+  for (const o of [...all.years.values()].flat()) {
+    if (!onMap(o.r)) { out.un.push(o); continue; }
+    for (const p of o.ps) {
+      const s = spotOf(o.r), id = s.key + ' ' + p.i, g = anc.get(p); let q = at.get(id);
+      if (!q) { at.set(id, q = { ...s, p, r: o.r, ys: [], nums: [], g: g ? g.g : 999 }); out.map.push(q); }
+      q.ys.push(o.y); if (o.y !== null && !p.late.includes(o.e)) q.rec = 1; // burials, probate and undated records leave the mark hollow
+    }
+  }
+  for (const q of out.map) q.when = years(q.ys);
+  out.map.sort((a, b) => a.g - b.g || a.p.n.localeCompare(b.p.n));
+  if (solo && shown(solo)) { // one person in order: a new stop each time the place changes; anything off the map breaks the line
+    const once = new Set(); let gap = 0;
+    for (const e of solo.ev) {
+      if (!e.pl) continue; const r = rs(e.pl, e.d.a), o = { e, r, y: e.d.a, ps: [solo] }, same = [e.l, e.d.raw, e.pl, e.kid && e.who.id].join('|'); if (once.has(same)) continue; once.add(same);
+      const last = out.log.at(-1);
+      if (!onMap(r)) { gap = 1; if (last && !last.key) last.of.push(o); else out.log.push({ of: [o] }); continue; }
+      const key = spotOf(r).key, was = out.stops.at(-1);
+      if (last && last.key === key) { last.of.push(o); continue; }
+      const s = { key, of: [o], n: out.stops.length + 1 }; if (was && gap) out.gaps.add(s.n); gap = 0; out.stops.push(s); out.log.push(s); out.map.find(q => q.key === key)?.nums.push(s.n);
+    }
+  }
+  return out;
+}
+const stopsAt = s => { const n = s.o.flatMap(o => o.nums).sort((a, b) => a - b); return n.slice(0, 3).join(', ') + (n.length > 3 ? '…' : ''); };
+/* One curved arrow per move. The bend keeps a move and the move back apart. Dashed: something off this map lies between. */
+function moves() {
+  const at = key => spots.find(s => s.keys.has(key)), o = [];
+  res.stops.forEach((s, i) => {
+    const a = i && at(res.stops[i - 1].key), b = at(s.key); if (!a || !b || a === b) return;
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < a.r + b.r + 8) return;
+    const bend = Math.min(60, L * .16), cx = (a.x + b.x) / 2 - dy / L * bend, cy = (a.y + b.y) / 2 + dx / L * bend, to = (p, d) => { const l = Math.hypot(cx - p.x, cy - p.y); d += Math.min(p.w / Math.max(.01, Math.abs(cx - p.x) / l), Math.max(p.r, p.r / Math.max(.01, Math.abs(cy - p.y) / l))) - p.r; return [p.x + (cx - p.x) / l * d, p.y + (cy - p.y) / l * d]; };
+    const f = to(a, a.r + 2), t = to(b, b.r + 3), e = to(b, b.r + 14), ux = (t[0] - e[0]) / 11, uy = (t[1] - e[1]) / 11, n = v => v.toFixed(1), c = `M${n(f[0])} ${n(f[1])}Q${n(cx)} ${n(cy)} ${n(e[0])} ${n(e[1])}`, h = `M${n(t[0])} ${n(t[1])}L${n(e[0] - uy * 6)} ${n(e[1] + ux * 6)}L${n(e[0] + uy * 6)} ${n(e[1] - ux * 6)}Z`;
+    o.push(`<path class="mh" d="${c}"/><path class="mh" d="${h}"/><path class="mv${res.gaps.has(s.n) ? ' gap' : ''}" d="${c}"/><path class="ma" d="${h}"/>`);
+  });
+  return o.join('');
+}
+function frame() { // bring one person's places into view, no closer than eight times the whole state
+  const x = res.map.map(o => o.x), y = res.map.map(o => o.y); home(); if (!x.length) return;
+  const x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), m = W < 600 ? 60 : 130;
+  k = Math.max(k0, Math.min(k0 * 8, (W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0))); if (k > k0) { tx = W / 2 - k * (x0 + x1) / 2; ty = H / 2 - k * (y0 + y1) / 2; }
+}
+function follow(p) { solo = p; sel = null; limit = {}; $('cap').hidden = true; regroup(); draw(); if (p) frame(); else home(); view(); }
+$('solo').onchange = e => { const v = e.target.value.trim(), p = v ? find(v) : null; if (p || !v) follow(p); else { $('solo').value = solo ? tag(solo) : ''; say('No one by that name is in the file.', 1); } };
+const byPlace = () => { const m = new Map(); for (const o of res.map) (m.get(o.key) || m.set(o.key, []).get(o.key)).push(o); return [...m.values()].sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name)); };
+const inCounty = o => o.county ? '' : `, ${esc(cty(o))}`;
+function listAll() {
+  const yb = y => y >= Y0 && y <= Y1 ? `<button class="rl" data-y="${y}" title="Show the map of ${y}">${y}</button>` : y, name = o => `<button class="w" aria-pressed="${sel === o.key}" title="Show on the map">${esc(o.name)}</button>${inCounty(o)}`, dot = o => `<span class="dot${o.rec ? ' r' : ''}${o.county ? ' q' : ''}"></span>`;
+  const lines = of => of.map(o => `<div class="te">${o.y === null ? '' : yb(o.y) + '. '}${said(o)}</div>`).join(''), go = (o, h) => `<div class="p go${sel === o.key ? ' on' : ''}" data-k="${o.key}">${h}</div>`;
+  let h = '';
+  if (solo) {
+    const g = anc.get(solo), late = [], un = []; h = `<h2>${esc(nameOf(solo))}</h2><p>${g ? `${esc(core.rel(g.g, solo.sex))}. ` : ''}<button class="rl" data-tree="${solo.i}">Show in the tree</button></p><p><button data-solo="none">Show everyone again</button></p>`;
+    if (!shown(solo)) h += '<p class="none">This person may be living. Tick "Include people who may be living" to see their places.</p>';
+    else {
+      for (const s of res.log) { const o = s.key && res.map.find(o => o.key === s.key); h += o ? go(o, `<b>${s.n}.</b> ${dot(o)}${name(o)}${lines(s.of)}`) : `<div class="p"><i>Not on this map</i>${lines(s.of)}</div>`; }
+      for (const e of solo.late) if (e.pl) late.push({ e, r: rs(e.pl, e.d.a), y: e.d.a, ps: [solo] }); for (const e of solo.und) if (e.pl) un.push({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null, ps: [solo] });
+      if (late.length) h += `<h2>Burial and probate</h2><div class="p">${lines(late)}</div>`; if (un.length) h += `<h2>No date given</h2><div class="p">${lines(un)}</div>`;
+      if (!res.log.length && !late.length && !un.length) h += '<p class="none">No place is recorded for this person.</p>';
+    }
+  } else {
+    const P = byPlace(), m = limit.map || 60;
+    h = `<h2>Places <span>${P.length}</span></h2>` + (P.length ? '<p class="none">Most people first. Choose a person to follow their moves.</p>' : '<p class="none">No New York place could be read for these people. This page covers New York State only.</p>');
+    h += P.slice(0, m).map(a => { const o = a[0], c = sel === o.key ? 200 : 4; return go({ ...o, rec: a.some(o => o.rec) }, `${dot({ ...o, rec: a.some(o => o.rec) })}${name(o)}<br><i>${years(a.flatMap(o => o.ys))}</i><br>${a.slice(0, c).map(o => `<button class="rl" data-solo="${o.p.i}" title="Follow this person">${esc(o.p.n)}</button> <i>${o.when}</i>`).join('<br>')}${a.length > c ? `<br><i>and ${(a.length - c).toLocaleString()} more${c < 9 ? ': choose the place to list them' : ''}</i>` : ''}`); }).join('') + (P.length > m ? `<button data-more="map">Show ${Math.min(150, P.length - m)} more</button>` : '');
+    const u = limit.un || 150; if (res.un.length) h += `<h2>Could not be placed <span>${res.un.length}</span></h2>${res.un.slice(0, u).map(entry).join('')}${res.un.length > u ? `<button data-more="un">Show ${Math.min(150, res.un.length - u)} more</button>` : ''}`;
+    if (res.living) h += `<p class="none">${res.living} who may be living ${res.living === 1 ? 'is' : 'are'} left off.</p>`;
+  }
+  $('who').innerHTML = h;
+}
+function factsAll() {
+  $('fh').textContent = 'About this view';
+  $('facts').innerHTML = ['Every New York place in the file is marked, whatever its year. A filled mark has at least one dated record from life.', "Counties, waters and city sizes are today's, because no single older map fits every year. Choose a year in the list to see the map of that year.", 'For one person, numbers give the order of the records and arrows join them. An arrow means the next record is there, not the route or the day of a move.', 'A dashed arrow means that a record outside New York, or one that could not be placed, falls between.', "A child's birth counts as a record of place for both parents. For the father it is a weaker clue."].map(t => `<li>${t}</li>`).join('');
+}
+function textAll() {
+  const t = document.createElement('div'), txt = o => { t.innerHTML = said(o).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, ' '); return `${o.y ?? 'No date'}: ${t.textContent.trim()}`; };
+  if (solo) return [$('ss').textContent, '', ...res.log.map(s => `${s.key ? s.n + '.' : 'Not on this map.'} ${s.of.map(txt).join('; ')}`), ...(shown(solo) ? [...solo.late.filter(e => e.pl).map(e => txt({ e, r: rs(e.pl, e.d.a), y: e.d.a })), ...solo.und.filter(e => e.pl).map(e => txt({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null }))] : [])].join('\n');
+  return [$('ss').textContent, '', ...byPlace().map(a => `- ${a[0].name}${a[0].county ? '' : `, ${cty(a[0])}`}: ${a.map(o => `${o.p.n} (${o.when})`).join('; ')}`), ...(res.un.length ? ['', 'Could not be placed', ...res.un.map(o => `- ${o.ps.map(p => p.n).join(' and ')}. ${txt(o)}`)] : [])].join('\n');
+}
 
 /* ---------- tree: one branch, oldest at the top ---------- */
 let ts = 1, tdim = [1, 1, 0, 0];
@@ -627,6 +731,7 @@ $('ti').onclick = e => { const b = e.target.closest('.tc'); if (b) { const p = T
 $('focus').onchange = e => { const p = find(e.target.value); if (p) focus = p === root ? null : p; regroup(); tree(); };
 $('gens').onchange = () => tree();
 $('b-all').onclick = () => { focus = null; regroup(); tree(); };
+$('b-path').onclick = () => { solo = focus || root; tab('all'); follow(solo); toView(); };
 for (const [b, v] of [['b-map', 'map'], ['b-time', 'time']]) $(b).onclick = () => { $('set').value = 'branch'; sel = null; regroup(); tab(v); };
 const size = () => { const w = $('map').clientWidth, h = $('map').clientHeight; if (w === W && h === H || !w) return; const was = k / k0, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k; W = w; H = h; $('map').style.setProperty('--mh', h + 'px'); fit(); if (Math.abs(was - 1) < .02) home(); else { k = was * k0; tx = W / 2 - k * cx; ty = H / 2 - k * cy; } view(); };
 W = $('map').clientWidth; H = $('map').clientHeight; $('map').style.setProperty('--mh', H + 'px'); measure(); home(); use(demoTree(), true); reading.ready();
