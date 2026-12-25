@@ -116,10 +116,19 @@ for (let i = 1; 2 * i + 1 <= N; i++) big.push(`0 @F${i}@ FAM`, `1 HUSB @I${2 * i
       assert.equal(await p.$$eval('#rail path', a => a.length), 0, 'the all-years map is not drawn as of today');
       await p.click('#who [data-y]'); assert.ok(await p.isVisible('#year')); assert.match(await p.textContent('#sy'), /^18\d\d$/); await p.click('#tab-all'); await p.click('#who [data-solo=none]'); assert.equal(await p.$$eval('#path path', a => a.length), 0);
       await p.click('#tab-tree'); await p.click('#b-path'); assert.match(await ss(), /^Reuben Lord: 1 place/); await p.click('#who [data-solo=none]');
+      // Kinds of record, for all time or up through a year
+      { const kind = (c, on) => p.setChecked(`[data-kind=${c}]`, on), only = async s => { for (const c of 'bmhdgo') await kind(c, s.includes(c)); }, letters = () => p.$$eval('#pins .kt text', a => [...new Set(a.map(e => e.textContent))].sort().join(''));
+        await p.selectOption('#set', 'all'); assert.equal(await letters(), '+BDGHM'); assert.match(await who(), /Abram Teller *G *1899/);
+        await only('g'); assert.match(await ss(), /^2 people in 2 places, 1889 to 1899\. Only burials/); assert.equal(await letters(), ''); assert.equal(await p.$$eval('#pins .pin.r', a => a.length), 0, 'a burial is not a record from life');
+        await only(''); assert.match(await ss(), /No kind of record is ticked/); await only('bmhdgo'); assert.ok(!(await p.isVisible('#year')) && !(await p.isVisible('#slide')));
+        await p.selectOption('#span', 'y'); await year(1850); assert.equal(await p.textContent('#sy'), 'Through 1850'); assert.match(await ss(), /, 1762 to 1850/); assert.ok(!/1851|1866/.test(await who())); assert.equal(await p.textContent('#fh'), 'New York in 1850'); assert.ok(await p.$$eval('#rail path', a => a.length) > 0);
+        await year(1851); assert.match(await who(), /Reuben Lord *B *1776 *D *1851/); await p.click('#tab-map'); assert.equal(await p.inputValue('#year'), await p.textContent('#sy')); assert.notEqual(await p.inputValue('#year'), '1851', 'the Map tab keeps its own year'); await p.click('#tab-time'); assert.ok(!(await p.isVisible('#year')));
+        await p.click('#tab-all'); assert.equal(await p.textContent('#sy'), 'Through 1851'); await p.selectOption('#span', ''); assert.equal(await p.textContent('#sy'), 'All years'); await p.selectOption('#set', 'anc'); }
       // Safari sends no change event on Enter: the key alone must work, once, and leave the box in focus
       for (const [id, tab, name] of [['root', 'map', 'Silas Whitlock'], ['focus', 'tree', 'Silas Whitlock'], ['solo', 'all', 'Silas Whitlock']]) {
         await p.click(`#tab-${tab}`); const was = await p.inputValue(`#${id}`);
         const enter = n => p.$eval(`#${id}`, (b, n) => { b.focus(); b.value = n; b.dispatchEvent(new Event('input')); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); return [b.value, document.activeElement === b]; }, n);
+        await p.fill(`#${id}`, 'Sil'); await p.$eval(`#${id}`, b => { b.setSelectionRange(3, 3); b.dispatchEvent(new Event('focus')); }); assert.equal(await p.$eval(`#${id}`, b => b.selectionStart), 3, 'getting the focus back selects a half-typed name');
         const [now, kept] = await enter(name); assert.match(now, /^Silas Whitlock \(/, id); assert.ok(kept); await enter(was); assert.equal(await p.inputValue(`#${id}`), was);
       }
       await p.click('#tab-all'); if (await p.$('#who [data-solo=none]')) await p.click('#who [data-solo=none]'); await p.click('#tab-map'); await year(1838); }

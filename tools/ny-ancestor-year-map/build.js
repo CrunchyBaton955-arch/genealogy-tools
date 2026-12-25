@@ -6,7 +6,7 @@
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
-const RELEASED = '24 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
+const RELEASED = '25 December 2026'; // shown at the foot of the page with the version in package.json; change both on each release
 const dir = arg('--data') || 'data';
 const D = JSON.parse(read(dir + '/data.json')), born = JSON.parse(read(dir + '/born.json'));
 

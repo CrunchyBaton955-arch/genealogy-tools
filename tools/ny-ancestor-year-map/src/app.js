@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const Y0 = 1683, Y1 = core.NOW, RES = { 1898: 'Indian Lake', 1906: 'New Croton', 1912: 'Delta', 1915: 'Ashokan and Hinckley', 1917: 'Kensico', 1925: 'Stillwater', 1926: 'Schoharie', 1930: 'Great Sacandaga', 1950: 'Rondout', 1954: 'Neversink', 1955: 'Pepacton', 1964: 'Cannonsville', 1965: 'Allegheny' };
 $('resl').textContent = Object.entries(RES).map(([y, n]) => `${n} (${y})`).join(', ');
 $('year').max = $('slide').max = Y1;
-let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [], view1 = 'map', focus = null, branch = null, solo = null, kept = 1838, side = {};
+let T = null, demo = true, root = null, year = 1838, anc = null, sel = null, res = [], fixes = new Map(), limit = {}, recYears = [], view1 = 'map', focus = null, branch = null, solo = null, kept = 1838, side = {}, thru = null, recs = null;
 
 /* An invented family, so the page opens working. id, name, sex, child-of-family, events */
 const demoTree = () => {
@@ -20,7 +20,7 @@ const demoTree = () => {
     [9, 'Bridget /Doyle/', 'F', 0, 'BIRT|ABT 1842|Ireland', 'IMMI|1851|New York, New York', 'DEAT|1903|Lockport, Niagara, New York'],
     [10, 'Conrad /Kessler/', 'M', 0, 'BIRT|1840|Baden, Germany', 'IMMI|1866|New York, New York', 'CENS|1870|Buffalo, Erie, New York', 'DEAT|1908|Buffalo, Erie, New York'],
     [11, 'Louisa /Hauck/', 'F', 0, 'BIRT|1846|Buffalo, Erie, New York', 'DEAT|1919|Buffalo, Erie, New York'],
-    [12, 'Abram /Teller/', 'M', 9, 'BIRT|1836|Kingston, Ulster, New York', 'CENS|1860|Dryden, Tompkins, New York', 'DEAT|1899|Dryden, Tompkins, New York'],
+    [12, 'Abram /Teller/', 'M', 9, 'BIRT|1836|Kingston, Ulster, New York', 'CENS|1860|Dryden, Tompkins, New York', 'DEAT|1899|Dryden, Tompkins, New York', 'BURI|1899|Groton, Tompkins, New York'],
     [13, 'Mercy /Coon/', 'F', 10, 'BIRT|1841|Groton, Tompkins, New York', 'DEAT|1917|Dryden, Tompkins, New York'],
     [14, 'Peter /Vandewater/', 'M', 11, 'BIRT|1845|Hudson, Columbia, New York', 'CENS|1870|Seneca Falls, Seneca, New York', 'DEAT|1921|Seneca Falls, Seneca, New York'],
     [15, 'Hannah /Slade/', 'F', 13, 'BIRT|1850|Auburn, New York', 'DEAT|1926|Seneca Falls, Seneca, New York'],
@@ -32,7 +32,7 @@ const demoTree = () => {
     [21, 'Lydia /Fuller/', 'F', 0, 'BIRT|1815|Cortland County, New York', 'DEAT|1884|Groton, Tompkins, New York'],
     [22, 'Cornelius /Vandewater/', 'M', 0, 'BIRT|1811|Hudson, Columbia, New York', 'DEAT|1880|Hudson, Columbia, New York'],
     [23, 'Jane /Rowe/', 'F', 0, 'BIRT|1818|Catskill, Greene, New York', 'DEAT|1893|Hudson, Columbia, New York'],
-    [26, 'Elijah /Slade/', 'M', 0, 'BIRT|1820|Marietta, Washington, Ohio', 'RESI|1848|Auburn, Cayuga, New York', 'DEAT|1889|Auburn, Cayuga, New York'],
+    [26, 'Elijah /Slade/', 'M', 0, 'BIRT|1820|Marietta, Washington, Ohio', 'RESI|1848|Auburn, Cayuga, New York', 'DEAT|1889|Auburn, Cayuga, New York', 'BURI|1889|Auburn, Cayuga, New York'],
     [27, 'Nancy /Beach/', 'F', 0, 'BIRT|1824|Genoa, Cayuga, New York', 'DEAT|1901|Auburn, Cayuga, New York'],
     [30, 'Reuben /Lord/', 'M', 0, 'BIRT|1776|Cherry Valley, Tryon, New York', 'DEAT|1851|Cherry Valley, Otsego, New York'],
     [31, 'Sarah /Finch/', 'F', 0, 'BIRT|1781|Cherry Valley, Montgomery, New York', 'DEAT|1849|Cherry Valley, Otsego, New York'],
@@ -50,7 +50,7 @@ function use(text, isDemo) {
   const t = core.parse(text); if (!t.P.length) throw Error('No people were found in that file.');
   // Nothing of the last file stays: not its places in the cache, nor its people in the hidden tabs
   Z.forget(); tdata = null; closeCounty(); for (const i of ['tl', 'ti', 'bars', 'tsum', 'trel', 'cap']) $(i).textContent = '';
-  T = t; demo = isDemo; fixes = new Map(); more.clear(); sel = null; focus = solo = null;
+  T = t; demo = isDemo; fixes = new Map(); more.clear(); sel = null; focus = solo = thru = null; $('span').value = '';
   root = T.P[0];
   if (core.ancestors(root, 'all').size < 3) { let best = 0; for (const p of T.P.slice(0, 5000)) { const n = core.ancestors(p, 'all').size; if (n > best) best = n, root = p; } }
   $('linkbox').hidden = !T.odd; $('links').value = 'all'; $('set').value = 'anc'; $('living').checked = false;
@@ -68,7 +68,7 @@ const shown = p => $('living').checked || !p.living;
 const rs = (s, y) => fixes.get(s) || Z.resolve(s, y);
 const onMap = r => r.k === 'pt' || r.k === 'co';
 function regroup() {
-  const mode = $('links').value; anc = core.ancestors(root, mode);
+  recs = null; const mode = $('links').value; anc = core.ancestors(root, mode);
   side = { pat: new Set(), mat: new Set() }; for (const x of core.parents(root, mode)) { const s = side[{ M: 'pat', F: 'mat' }[x.p.sex]]; if (s) for (const p of core.ancestors(x.p, mode).keys()) if (p !== root) s.add(p); }
   for (const i of ['pat', 'mat']) { $('set-' + i).hidden = $('set-' + i).disabled = !side[i].size; if (!side[i].size && $('set').value === i) $('set').value = 'anc'; }
   // A branch: the line between the starting person and the chosen one, and everyone above the chosen one
@@ -99,8 +99,13 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer?.files[0]); });
 
 /* ---------- controls ---------- */
-// The All years tab draws today's map, and keeps the chosen year for the way back
-function setYear(y) { const n = Math.max(Y0, Math.min(Y1, Math.round(y) || year)); if (view1 === 'all') { kept = n; year = Y1; } else year = n; $('year').value = $('slide').value = n; limit = {}; draw(); }
+// The All years tab draws today's map, or the map of the last year asked for, and keeps the other tabs' year for the way back
+function setYear(y) { const n = Math.max(Y0, Math.min(Y1, Math.round(y) || year)); if (view1 !== 'all') year = n; else if (thru === null) { kept = n; year = Y1; } else year = thru = n; yearBox(); limit = {}; draw(); }
+function yearBox() { // in All years the year is there only for "up through"
+  const all = view1 === 'all', off = all ? thru === null : view1 !== 'map'; $('year').value = $('slide').value = year; $('ybox').hidden = $('slide').hidden = off;
+  $('ybox').firstChild.textContent = all ? 'Up through' : 'Year'; $('slide').setAttribute('aria-label', all ? 'Up through the year' : 'Year');
+}
+$('span').onchange = e => { thru = e.target.value ? kept : null; year = thru ?? Y1; sel = null; $('cap').hidden = true; limit = {}; yearBox(); draw(); };
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setYear(year + +b.dataset.s));
 $('year').onchange = e => setYear(+e.target.value); $('year').onkeydown = e => { if (e.key === 'Enter') setYear(+e.target.value); };
 let raf = 0; $('slide').oninput = e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setYear(+e.target.value)); };
@@ -109,8 +114,9 @@ $('nextr').onclick = () => { const y = recYears.find(y => y > year); if (y) setY
 const find = s => { const v = s.trim(), k = core.norm(v); return T.P.find(p => tag(p) === v) || (k && T.P.find(p => core.norm(p.n) === k)) || (k && T.P.find(p => core.norm(p.n).includes(k))) || null; };
 // Safari does not send a change event on Enter, so Enter runs the choice itself. One entry never runs twice.
 const pick = (id, run) => {
-  const b = $(id); let done = null; const go = () => { if (b.value === done) return; run(b.value); done = b.value; };
-  b.onfocus = () => b.select(); b.oninput = () => { done = null; }; b.onchange = go;
+  const b = $(id); let done = null, typing = false; const go = () => { typing = false; if (b.value === done) return; run(b.value); done = b.value; };
+  // The suggestion list can take the focus and give it back in mid-word: selecting then would wipe what was typed
+  b.onfocus = () => { if (!typing) b.select(); }; b.oninput = () => { done = null; typing = true; }; b.onchange = go;
   b.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); };
 };
 pick('root', v => {
@@ -260,12 +266,13 @@ function draw() {
   $('ss').textContent = n ? `${n} ${$('set').value === 'all' ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'ancestor' : 'ancestors')} in New York${demo ? ', from an invented example tree' : ''}` : 'Nobody to place in New York this year';
   if (whole) {
     const ys = res.map.flatMap(o => o.ys), at = new Set(res.map.map(o => o.key)).size, pl = `${at} ${at === 1 ? 'place' : 'places'}`, when = ys.length ? `, ${years(ys)}` : '';
-    $('sy').textContent = 'All years'; $('ss').textContent = (solo ? `${nameOf(solo)}: ${at ? pl + when : 'no New York place to show'}` : at ? `${n} ${n === 1 ? 'person' : 'people'} in ${pl}${when}` : 'Nobody to place in New York') + (demo ? ', from an invented example tree' : '');
+    const on = KINDS.filter(q => kinds.has(q[0])), off = KINDS.filter(q => !kinds.has(q[0])), low = a => and(a.map(q => q[1].toLowerCase())), only = !off.length ? '' : !on.length ? '. No kind of record is ticked' : off.length < 3 ? `. Without ${low(off).replace('everything else', 'other records')}` : `. Only ${low(on).replace('everything else', 'other records')}`;
+    $('sy').textContent = thru === null ? 'All years' : `Through ${thru}`; $('ss').textContent = (solo ? `${nameOf(solo)}: ${at ? pl + when : 'no New York place to show'}` : at ? `${n} ${n === 1 ? 'person' : 'people'} in ${pl}${when}` : 'Nobody to place in New York') + only + (demo ? `${only ? '. From' : ', from'} an invented example tree` : '');
   }
-  svg.setAttribute('aria-label', whole ? 'Map of New York State with places from every year' : 'Map of New York State in the chosen year');
+  svg.setAttribute('aria-label', whole ? `Map of New York State with places from every year${thru === null ? '' : ` through ${thru}`}` : 'Map of New York State in the chosen year');
   $('copy').textContent = whole ? 'Copy these places as text' : 'Copy this year as text';
   $('prevr').disabled = !recYears.some(y => y < year); $('nextr').disabled = !recYears.some(y => y > year);
-  document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg) || whole && ['ptree', 'rail', 'dry'].includes(e.dataset.leg); });
+  document.querySelectorAll('[data-leg]').forEach(e => { e.hidden = !layerOn(e.dataset.leg) || whole && (thru === null ? ['ptree', 'rail', 'dry'] : ['ptree']).includes(e.dataset.leg); });
   list(); facts(); placeList(); view(); pickList(); if (county) countyBox();
 }
 /* County names give way to pins and large cities: each moves up or down inside its county, or is left out. */
@@ -285,23 +292,28 @@ function labels(used) {
 }
 function pins() {
   // Grouped by place once per draw, so moving the map stays quick in a large file
-  if (!res.places) { const g = new Map(); for (const o of res.map || []) (g.get(o.key) || g.set(o.key, []).get(o.key)).push(o); res.places = [...g.values()].sort((a, b) => b.length - a.length).map(o => ({ o, n: new Set(o.map(o => o.p)).size, rec: o.some(o => o.rec) })); }
+  if (!res.places) { const g = new Map(); for (const o of res.map || []) (g.get(o.key) || g.set(o.key, []).get(o.key)).push(o); res.places = [...g.values()].sort((a, b) => b.length - a.length).map(o => ({ o, n: new Set(o.map(o => o.p)).size, rec: o.some(o => o.rec), ks: [...new Set(o.flatMap(o => o.ks ? [...o.ks.keys()] : []))] })); }
+  const trail = view1 === 'all' && solo, tags = view1 === 'all' && !solo && kinds.size > 1, under = [];
   spots = [];
-  for (const { o: a, n: count, rec } of res.places) {
-    const o = a[0], q = { keys: new Set([o.key]), x: o.x * k + tx, y: o.y * k + ty + (o.county ? 20 : 0), c: o.county, o: a, n: count, rec, name: o.name }, n = spots.find(s => !s.c === !q.c && Math.hypot(s.x - q.x, s.y - q.y) < 24);
-    if (n) { n.o = n.o.concat(q.o); n.n = 0; n.rec ||= q.rec; q.keys.forEach(x => n.keys.add(x)); n.more = (n.more || 0) + 1; } else spots.push(q);
+  for (const { o: a, n: count, rec, ks } of res.places) {
+    const o = a[0], q = { keys: new Set([o.key]), x: o.x * k + tx, y: o.y * k + ty + (o.county ? 20 : 0), c: o.county, o: a, n: count, rec, ks: new Set(ks), name: o.name }, n = spots.find(s => !s.c === !q.c && Math.hypot(s.x - q.x, (s.y - q.y) * (tags ? .65 : 1)) < 24); // pins join sooner one above the other when letters hang below
+    if (n) { n.o = n.o.concat(q.o); n.n = 0; n.rec ||= q.rec; q.keys.forEach(x => n.keys.add(x)); q.ks.forEach(x => n.ks.add(x)); n.more = (n.more || 0) + 1; } else spots.push(q);
   }
   const box = [], out = [];
-  const trail = view1 === 'all' && solo;
   // s.w is half the width: a mark with several stop numbers is longer than it is high
   for (const s of spots) { const n = s.n ||= new Set(s.o.map(o => o.p)).size, r = (s.t = trail ? stopsAt(s) : n > 1 ? '' + n : '') ? (trail ? 11 : Math.max(11 + Math.min(6, n / 4), s.t.length * 3.7 + 4)) * zs : 8; s.w = trail && s.t.length > 2 ? (s.t.length * 3.4 + 6) * zs : r; s.r = r; box.push([s.x - s.w, s.y - r, s.x + s.w, s.y + r]); }
+  // The letters under a pin say which kinds of record are there. They lie below every pin, so none hides a pin.
+  if (tags) for (const s of spots) {
+    const q = KINDS.filter(q => s.ks.has(q[0])), z = 13 * zs, y = s.y + s.r + 3; s.said = q.map(q => q[2]).join(', '); box.push([s.x - q.length * z / 2, y, s.x + q.length * z / 2, y + z]);
+    under.push(`<g class="kt" data-n="${q.length}">${q.map((q, j) => { const x = s.x + (j - s.ks.size / 2) * z; return `<rect class="k-${q[0]}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${z}" height="${z}"/><text x="${(x + z / 2).toFixed(1)}" y="${(y + z * .81).toFixed(1)}" font-size="${(z * .85).toFixed(1)}">${q[3]}</text>`; }).join('')}</g>`);
+  }
   spots.forEach((s, i) => {
     if (s.x < -30 || s.y < -30 || s.x > W + 30 || s.y > H + 30) return;
     const n = s.n, r = s.r, rec = s.rec, on = sel && s.keys.has(sel), t = s.name + (s.more ? ` +${s.more}` : ''), w = t.length * 13 * zs * wide;
     let L = null; if (layerOn('pnames')) for (const [dx, a] of [[s.w + 6, 'start'], [-s.w - 6, 'end']]) { const x = s.x + dx, b = a === 'start' ? [x, s.y - 8, x + w, s.y + 8] : [x - w, s.y - 8, x, s.y + 8]; if (b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && !box.some((q, j) => j !== i && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { L = [x, a]; box.push(b); break; } }
-    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${trail ? `${s.t ? `stop ${s.t}, ` : ''}${years(s.o.flatMap(o => o.ys))}` : `${n} ${n === 1 ? 'person' : 'people'}`}">${s.c || s.w > r ? `<rect x="${s.x - s.w}" y="${s.y - r}" width="${2 * s.w}" height="${2 * r}" rx="${s.c ? 2 : r}"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${s.t ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${s.t}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
+    out.push(`<g class="pin${rec ? ' r' : ''}${on ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(t)}: ${trail ? `${s.t ? `stop ${s.t}, ` : ''}${years(s.o.flatMap(o => o.ys))}` : `${n} ${n === 1 ? 'person' : 'people'}${s.said ? `: ${s.said}` : ''}`}">${s.c || s.w > r ? `<rect x="${s.x - s.w}" y="${s.y - r}" width="${2 * s.w}" height="${2 * r}" rx="${s.c ? 2 : r}"/>` : `<circle cx="${s.x}" cy="${s.y}" r="${r}"/>`}${s.t ? `<text x="${s.x}" y="${s.y + 4.6 * zs}">${s.t}</text>` : ''}</g>` + (L ? `<text class="pl" x="${L[0]}" y="${s.y + 4.5 * zs}" text-anchor="${L[1]}">${esc(t)}</text>` : ''));
   });
-  $('pins').innerHTML = out.join(''); pinBox = box; $('path').innerHTML = trail ? moves() : '';
+  $('pins').innerHTML = under.join('') + out.join(''); pinBox = box; $('path').innerHTML = trail ? moves() : '';
 }
 /* Names of places with no pin this year: those in the file, then large cities, county names and smaller places. Each is drawn only where its name fits, so more appear on zooming in. */
 let filePlaces = [], fileSpots = [];
@@ -314,7 +326,7 @@ function placesInFile() {
 // The buttons over the map, measured again only when the map or the text changes size
 let ctl = [], ctlFor = '';
 function controls() {
-  const now = [W, H, zs, wide, view1 === 'all' && $('ss').textContent].join();
+  const now = [W, H, zs, wide, view1 === 'all' && $('sy').textContent + $('ss').textContent].join();
   if (now !== ctlFor) { const m = svg.getBoundingClientRect(); if (!m.width) return ctl; /* another tab is open */ ctlFor = now; ctl = ['.pad', '#laybox summary', '#sy', '#ss'].map(q => document.querySelector(q).getBoundingClientRect()).map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]); }
   return ctl;
 }
@@ -465,9 +477,10 @@ $('who').onclick = e => {
 const day = n => `${n % 100} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.floor(n / 100) % 100 - 1]}`;
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 function facts() {
-  if (view1 === 'all') return factsAll();
+  if (view1 === 'all' && thru === null) return factsAll();
   const real = act.filter(i => !/^nca/.test(D.cv[i][0])), f = [], yr = n => Math.floor(n / 1e4);
   $('fh').textContent = `New York in ${year}`;
+  if (view1 === 'all') f.push(`Records up through ${year} stay on the map once they appear, so one person can be in several places. A date that is only a range counts from the end of the range.`);
   f.push(`${new Set(real.map(i => D.cv[i][0])).size} counties, against 62 today.${year < 1777 ? ' New York also claimed what is now Vermont.' : ''}`);
   const nw = Object.keys(born).filter(c => yr(born[c]) === year && year > 1683 && D.born[c]); for (const c of nw) f.push(`${nameIn(c, year)} County was created this year, on ${day(born[c])}, from ${D.born[c]}.`);
   const dry = Object.entries(RES).filter(([y]) => +y > year);
@@ -493,9 +506,10 @@ $('copy').onclick = async e => {
 async function copyText(b, s) { const t = b.textContent; b.disabled = true; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { b.textContent = 'Copying was blocked'; } setTimeout(() => { b.textContent = t; b.disabled = false; }, 1800); }
 /* ---------- tabs ---------- */
 function tab(v) {
-  const all = v === 'all'; if (all !== (view1 === 'all')) { if (all) { kept = year; year = Y1; } else year = kept; sel = null; limit = {}; $('who').scrollTop = 0; closeCounty(); }
+  const all = v === 'all'; if (all !== (view1 === 'all')) { if (all) { kept = year; year = thru ?? Y1; } else year = kept; sel = null; limit = {}; $('who').scrollTop = 0; closeCounty(); }
   view1 = v; if (all || v === 'map') $('v-map').setAttribute('aria-labelledby', 'tab-' + v);
   for (const e of document.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(v);
+  yearBox();
   for (const b of document.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === v; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
   size(); draw();
 }
@@ -577,25 +591,35 @@ $('copyt').onclick = e => {
 
 /* ---------- all years: every New York place on record, for a group or one person ---------- */
 const years = ys => { let a = Infinity, b = -Infinity; for (const y of ys) if (y !== null) { if (y < a) a = y; if (y > b) b = y; } if (b < a) return 'no date'; return a === b ? '' + a : `${a} to ${b}`; };
+const KINDS = [['b', 'Births and baptisms', 'birth', 'B'], ['m', 'Marriages', 'marriage', 'M'], ['h', 'Homes and censuses', 'home', 'H'], ['d', 'Deaths', 'death', 'D'], ['g', 'Burials', 'burial', 'G'], ['o', 'Everything else', 'other record', '+']];
+const KIND = { BIRT: 'b', CHR: 'b', BAPM: 'b', MARR: 'm', MARB: 'm', MARL: 'm', RESI: 'h', CENS: 'h', DEAT: 'd', BURI: 'g', CREM: 'g' }, kinds = new Set(KINDS.map(q => q[0]));
+const kindOf = e => KIND[e.t] || (/\bresid|\bcensus|\blived\b/i.test(e.l) ? 'h' : /burial|buried|cremat|grave/i.test(e.l) ? 'g' : 'o'), ktag = q => `<span class="kt k-${q[0]}" role="img" aria-label="${q[2]}" title="${q[2]}">${q[3]}</span>`;
+$('kinds').insertAdjacentHTML('beforeend', KINDS.map(q => `<label class="chk"><input type="checkbox" data-kind="${q[0]}" checked>${ktag(q).replace(/role="img" aria-label="[^"]*"/, 'aria-hidden="true"')}${q[1]}</label>`).join(''));
+$('kinds').onchange = e => { const c = e.target.dataset.kind; e.target.checked ? kinds.add(c) : kinds.delete(c); sel = null; $('cap').hidden = true; limit = {}; draw(); };
+// "Up through 1850" keeps a record only when its date surely falls by then: "between 1840 and 1860" waits for 1860. A period counts from its first year.
+const inTime = e => thru === null || !!e.d && (e.d.per ? e.d.a : e.d.b) <= thru && !(e.d.aft && e.d.a >= thru), keep = e => kinds.has(kindOf(e)) && inTime(e);
 function everywhere() {
-  const all = records(solo ? [solo] : people()), out = { map: [], un: [], living: all.hid, stops: [], gaps: new Set(), log: [] }, at = new Map(), spotOf = r => {
-    if (r.k === 'pt') return { key: 'p' + r.g.i, x: r.g.x, y: r.g.y, name: r.g.n, now: r.g.c, then: r.g.c };
+  const all = recs ??= records(solo ? [solo] : people()), out = { map: [], un: [], undated: 0, living: all.hid, stops: [], gaps: new Set(), log: [] }, at = new Map(), spotOf = r => {
+    if (r.k === 'pt') return { key: 'p' + r.g.i, x: r.g.x, y: r.g.y, name: thru === null ? r.g.n : Z.called(r.g.n, year), now: r.g.c, then: thru === null ? r.g.c : Z.at(r.g, year) };
     const q = D.cv.filter(v => v[0] === r.c).reduce((a, b) => a[3] > b[3] ? a : b); return { key: 'c' + r.c, x: q[4], y: q[5], county: 1, name: Z.cname.get(r.c) + ' County', now: r.c, then: r.c };
   };
   for (const o of [...all.years.values()].flat()) {
+    if (!keep(o.e)) { if (thru !== null && !o.e.d && kinds.has(kindOf(o.e))) out.undated++; continue; }
     if (!onMap(o.r)) { out.un.push(o); continue; }
+    const c = kindOf(o.e);
     for (const p of o.ps) {
       const s = spotOf(o.r), id = s.key + ' ' + p.i, g = anc.get(p); let q = at.get(id);
-      if (!q) { at.set(id, q = { ...s, p, r: o.r, ys: [], nums: [], g: g ? g.g : 999 }); out.map.push(q); }
-      q.ys.push(o.y); if (o.y !== null && !p.late.includes(o.e)) q.rec = 1; // burials, probate and undated records leave the mark hollow
+      if (!q) { at.set(id, q = { ...s, p, r: o.r, ys: [], ks: new Map(), nums: [], g: g ? g.g : 999 }); out.map.push(q); }
+      q.ys.push(o.y); (q.ks.get(c) || q.ks.set(c, []).get(c)).push(o.y, ...(o.e.d ? [Math.min(o.e.d.b, thru ?? Infinity)] : [])); // both ends of a range or period
+      if (o.y !== null && !p.late.includes(o.e)) q.rec = 1; // burials, probate and undated records leave the mark hollow
     }
   }
-  for (const q of out.map) q.when = years(q.ys);
+  for (const q of out.map) q.when = KINDS.filter(c => q.ks.has(c[0])).map(c => `${years(q.ks.get(c[0]))} ${c[2]}`).join('; ');
   out.map.sort((a, b) => a.g - b.g || a.p.n.localeCompare(b.p.n));
   if (solo && shown(solo)) { // one person in order: a new stop each time the place changes; anything off the map breaks the line
     const once = new Set(); let gap = 0;
     for (const e of solo.ev) {
-      if (!e.pl) continue; const r = rs(e.pl, e.d.a), o = { e, r, y: e.d.a, ps: [solo] }, same = [e.l, e.d.raw, e.pl, e.kid && e.who.id].join('|'); if (once.has(same)) continue; once.add(same);
+      if (!e.pl || !keep(e)) continue; const r = rs(e.pl, e.d.a), o = { e, r, y: e.d.a, ps: [solo] }, same = [e.l, e.d.raw, e.pl, e.kid && e.who.id].join('|'); if (once.has(same)) continue; once.add(same);
       const last = out.log.at(-1);
       if (!onMap(r)) { gap = 1; if (last && !last.key) last.of.push(o); else out.log.push({ of: [o] }); continue; }
       const key = spotOf(r).key, was = out.stops.at(-1);
@@ -627,6 +651,7 @@ function follow(p) { solo = p; sel = null; limit = {}; $('cap').hidden = true; r
 pick('solo', s => { const v = s.trim(), p = v ? find(v) : null; if (p || !v) follow(p); else { $('solo').value = solo ? tag(solo) : ''; say('No one by that name is in the file.', 1); } });
 const byPlace = () => { const m = new Map(); for (const o of res.map) (m.get(o.key) || m.set(o.key, []).get(o.key)).push(o); return [...m.values()].sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name)); };
 const inCounty = o => o.county ? '' : `, ${esc(cty(o))}`;
+const filtered = () => thru !== null || kinds.size < KINDS.length, tagged = o => KINDS.filter(c => o.ks.has(c[0])).map(c => `<span class="ky">${ktag(c)}${years(o.ks.get(c[0]))}</span>`).join(' ');
 function listAll() {
   const yb = y => y >= Y0 && y <= Y1 ? `<button class="rl" data-y="${y}" title="Show the map of ${y}">${y}</button>` : y, name = o => `<button class="w" aria-pressed="${sel === o.key}" title="Show on the map">${esc(o.name)}</button>${inCounty(o)}`, dot = o => `<span class="dot${o.rec ? ' r' : ''}${o.county ? ' q' : ''}"></span>`;
   const lines = of => of.map(o => `<div class="te">${o.y === null ? '' : yb(o.y) + '. '}${said(o)}</div>`).join(''), go = (o, h) => `<div class="p go${sel === o.key ? ' on' : ''}" data-k="${o.key}">${h}</div>`;
@@ -636,15 +661,16 @@ function listAll() {
     if (!shown(solo)) h += '<p class="none">This person may be living. Tick "Include people who may be living" to see their places.</p>';
     else {
       for (const s of res.log) { const o = s.key && res.map.find(o => o.key === s.key); h += o ? go(o, `<b>${s.n}.</b> ${dot(o)}${name(o)}${lines(s.of)}`) : `<div class="p"><i>Not on this map</i>${lines(s.of)}</div>`; }
-      for (const e of solo.late) if (e.pl) late.push({ e, r: rs(e.pl, e.d.a), y: e.d.a, ps: [solo] }); for (const e of solo.und) if (e.pl) un.push({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null, ps: [solo] });
+      for (const e of solo.late) if (e.pl && keep(e)) late.push({ e, r: rs(e.pl, e.d.a), y: e.d.a, ps: [solo] }); for (const e of solo.und) if (e.pl && keep(e)) un.push({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null, ps: [solo] });
       if (late.length) h += `<h2>Burial and probate</h2><div class="p">${lines(late)}</div>`; if (un.length) h += `<h2>No date given</h2><div class="p">${lines(un)}</div>`;
-      if (!res.log.length && !late.length && !un.length) h += '<p class="none">No place is recorded for this person.</p>';
+      if (!res.log.length && !late.length && !un.length) h += `<p class="none">No place is recorded for this person${filtered() ? ' among the kinds of record and years chosen above' : ''}.</p>`;
     }
   } else {
     const P = byPlace(), m = limit.map || 60;
-    h = `<h2>Places <span>${P.length}</span></h2>` + (P.length ? '<p class="none">Most people first. Choose a person to follow their moves.</p>' : '<p class="none">No New York place could be read for these people. This page covers New York State only.</p>');
-    h += P.slice(0, m).map(a => { const o = a[0], c = sel === o.key ? 200 : 4; return go({ ...o, rec: a.some(o => o.rec) }, `${dot({ ...o, rec: a.some(o => o.rec) })}${name(o)}<br><i>${years(a.flatMap(o => o.ys))}</i><br>${a.slice(0, c).map(o => `<button class="rl" data-solo="${o.p.i}" title="Follow this person">${esc(o.p.n)}</button> <i>${o.when}</i>`).join('<br>')}${a.length > c ? `<br><i>and ${(a.length - c).toLocaleString()} more${c < 9 ? ': choose the place to list them' : ''}</i>` : ''}`); }).join('') + (P.length > m ? `<button data-more="map">Show ${Math.min(150, P.length - m)} more</button>` : '');
+    h = `<h2>Places <span>${P.length}</span></h2>` + (P.length ? '<p class="none">Most people first. Choose a person to follow their moves.</p>' : `<p class="none">${filtered() ? 'No New York place for these people among the kinds of record and years chosen above.' : 'No New York place could be read for these people. This page covers New York State only.'}</p>`);
+    h += P.slice(0, m).map(a => { const o = a[0], c = sel === o.key ? 200 : 4; return go({ ...o, rec: a.some(o => o.rec) }, `${dot({ ...o, rec: a.some(o => o.rec) })}${name(o)}<br><i>${years(a.flatMap(o => o.ys))}</i><br>${a.slice(0, c).map(o => `<button class="rl" data-solo="${o.p.i}" title="Follow this person">${esc(o.p.n)}</button> ${tagged(o)}`).join('<br>')}${a.length > c ? `<br><i>and ${(a.length - c).toLocaleString()} more${c < 9 ? ': choose the place to list them' : ''}</i>` : ''}`); }).join('') + (P.length > m ? `<button data-more="map">Show ${Math.min(150, P.length - m)} more</button>` : '');
     const u = limit.un || 150; if (res.un.length) h += `<h2>Could not be placed <span>${res.un.length}</span></h2>${res.un.slice(0, u).map(entry).join('')}${res.un.length > u ? `<button data-more="un">Show ${Math.min(150, res.un.length - u)} more</button>` : ''}`;
+    if (res.undated) h += `<p class="none">${res.undated.toLocaleString()} ${res.undated === 1 ? 'record' : 'records'} with no date left out: nothing says ${res.undated === 1 ? 'it falls' : 'they fall'} by ${thru}.</p>`;
     if (res.living) h += `<p class="none">${res.living} who may be living ${res.living === 1 ? 'is' : 'are'} left off.</p>`;
   }
   $('who').innerHTML = h;
@@ -655,7 +681,7 @@ function factsAll() {
 }
 function textAll() {
   const t = document.createElement('div'), txt = o => { t.innerHTML = said(o).replace(/<button.*?<\/button>/g, '').replace(/<br>/g, ' '); return `${o.y ?? 'No date'}: ${t.textContent.trim()}`; };
-  if (solo) return [$('ss').textContent, '', ...res.log.map(s => `${s.key ? s.n + '.' : 'Not on this map.'} ${s.of.map(txt).join('; ')}`), ...(shown(solo) ? [...solo.late.filter(e => e.pl).map(e => txt({ e, r: rs(e.pl, e.d.a), y: e.d.a })), ...solo.und.filter(e => e.pl).map(e => txt({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null }))] : [])].join('\n');
+  if (solo) return [$('ss').textContent, '', ...res.log.map(s => `${s.key ? s.n + '.' : 'Not on this map.'} ${s.of.map(txt).join('; ')}`), ...(shown(solo) ? [...solo.late.filter(e => e.pl && keep(e)).map(e => txt({ e, r: rs(e.pl, e.d.a), y: e.d.a })), ...solo.und.filter(e => e.pl && keep(e)).map(e => txt({ e, r: rs(e.pl, solo.b?.a ?? 1850), y: null }))] : [])].join('\n');
   return [$('ss').textContent, '', ...byPlace().map(a => `- ${a[0].name}${a[0].county ? '' : `, ${cty(a[0])}`}: ${a.map(o => `${o.p.n} (${o.when})`).join('; ')}`), ...(res.un.length ? ['', 'Could not be placed', ...res.un.map(o => `- ${o.ps.map(p => p.n).join(' and ')}. ${txt(o)}`)] : [])].join('\n');
 }
 
