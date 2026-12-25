@@ -15,7 +15,7 @@ The example family in the page is invented.
 ## Four views
 
 - **Map**: one year at a time.
-- **All years**: every New York place on record at once, for the ancestors, one side of the family or everyone. One person's places are numbered in order and joined by arrows.
+- **All years**: every New York place on record at once, for the ancestors, one side of the family or everyone. Choose the kinds of record (births, marriages, homes, deaths, burials, everything else), for all time or up through a year. One person's places are numbered in order and joined by arrows.
 - **Timeline**: every year with a New York record, with the people and events. Burials and probate are listed here but never place anyone on the map of a year; All years shows them as hollow marks.
 - **Tree**: one person's branch and their relationship to the starting person, oldest at the top. A branch can also be used to filter the map and timeline.
 
